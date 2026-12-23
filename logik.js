@@ -295,6 +295,46 @@ function recipeFoods(r) {
   return set;
 }
 
-root.Logik = { parseIngredient, parseRecipe, ingredientText, amountText, nameText, joinShots, foodsOf, recipeFoods, findServings, GROUPS, FOOD_GROUP };
+/* ---------- Einkaufsliste ---------- */
+const BASE = { kg: ['g', 1000], mg: ['g', .001], l: ['ml', 1000], dl: ['ml', 100], cl: ['ml', 10], 'Stück': ['', 1] };
+const WHOLE = new Set(['', 'Dose', 'Packung', 'Becher', 'Glas', 'Bund', 'Knolle', 'Kopf', 'Stange', 'Würfel', 'Kugel']); // gibt es nur ganz zu kaufen
+const SIZE = /^(?:(?:etwas|wenig|nach geschmack|optional|ggf\.?|evtl\.?|frisch(?:e[rsn]?)?|reife[rsn]?|große[rsn]?|kleine[rsn]?|mittelgroße[rsn]?|mittlere[rsn]?|gehackte[rsn]?|gewürfelte[rsn]?|geriebene[rsn]?)\s+)+/i;
+const IRREG = { eier: 'ei', 'äpfel': 'apfel', 'nüsse': 'nuss' };
+const baseName = n => n.replace(/\([^)]*\)/g, ' ').split(/,|\s(?:oder|bzw\.?|or|zum|zur|für|nach)\s/i)[0].replace(/\s+/g, ' ').trim().replace(SIZE, '') || n.trim();
+function buyKey(n) {
+  const k = baseName(n).toLowerCase();
+  return IRREG[k] || (k.length > 4 ? k.replace(/n$|(?<=.{6})s$/, '') : k);
+}
+function buyAmount(v, unit) {
+  if (unit === 'g' && v >= 1000) return fmtNum(v / 1000, 'kg') + ' kg';
+  if (unit === 'ml' && v >= 1000) return fmtNum(v / 1000, 'l') + ' l';
+  if (METRIC[unit]) return dec(v, v < 10 ? 1 : 0) + ' ' + unit;
+  const n = WHOLE.has(unit) ? Math.ceil(v - 1e-6) : v;
+  return fmtNum(n, unit) + (unit ? ' ' + (n > 1 ? PLURAL[unit] || unit : unit) : '');
+}
+/* meals: [{recipe, n}] -> Zeilen {key, name, amount, group, from, parts}, gleiche Zutaten zusammengezählt */
+function shoppingList(meals) {
+  const rows = new Map();
+  for (const { recipe, n } of meals) for (const i of recipe.ingredients) {
+    if (i.head) continue;
+    const pair = i.amount == null && baseName(i.name).match(/^([\p{L}-]+)\s*(?:und|&|\+)\s*([\p{L}-]+)$/u); // „Salz & Pfeffer“
+    for (const name of pair ? [pair[1], pair[2]] : [i.name]) {
+      const key = buyKey(name);
+      if (/^(?:(?:kaltes|warmes|heißes|lauwarmes|kochendes)\s+)?wasser$/.test(key)) continue;
+      const row = rows.get(key) || { key, names: [], from: [], parts: {} }, f = n / recipe.servings;
+      rows.set(key, row);
+      row.names.push(i.amount == null ? baseName(name) : nameText({ ...i, name }, f));
+      if (!row.from.includes(recipe.title)) row.from.push(recipe.title);
+      if (i.amount != null) { const [u, k] = BASE[i.unit] || [i.unit, 1]; row.parts[u] = (row.parts[u] || 0) + (i.max || i.amount) * f * k; }
+    }
+  }
+  return [...rows.values()].map(r => ({
+    key: r.key, from: r.from, parts: r.parts, group: FOOD_GROUP[foodsOf(r.names[0])[0]] || 'w',
+    name: r.names.length === 1 ? r.names[0] : r.names.map(baseName).sort((a, b) => b.length - a.length)[0],
+    amount: Object.entries(r.parts).map(([u, v]) => buyAmount(v, u)).join(' + ')
+  })).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+}
+
+root.Logik = { shoppingList, parseIngredient, parseRecipe, ingredientText, amountText, nameText, joinShots, foodsOf, recipeFoods, findServings, GROUPS, FOOD_GROUP };
 if (typeof module !== 'undefined' && module.exports) module.exports = root.Logik;
 })(typeof window !== 'undefined' ? window : globalThis);
