@@ -97,7 +97,7 @@ a{color:var(--acc);font-weight:600}
 .big small{display:block;font-weight:400;color:var(--mute);font-size:14px}
 .chk{display:flex;align-items:center;gap:12px;margin-top:14px;min-height:44px}.chk input{width:24px;height:24px;margin:0;accent-color:var(--acc)}
 .crop{position:relative;overflow:hidden;aspect-ratio:4/3;border-radius:16px;background:#000;touch-action:none;cursor:grab}
-.crop img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;pointer-events:none;-webkit-user-select:none;user-select:none}
+.crop canvas{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;pointer-events:none;-webkit-user-select:none;user-select:none}
 input[type=range]{padding:0;border:0;background:none;accent-color:var(--acc);min-height:44px}
 .prev{margin-top:8px;font-size:15px;border-radius:14px;background:var(--tint);padding:4px 14px}
 .prev li:last-child{border:0}.prev li{padding:6px 0}
@@ -125,6 +125,7 @@ progress{width:100%;height:12px;accent-color:var(--acc)}
 <input type="file" id="fiPic" accept="image/*">
 <input type="file" id="fiJson" accept=".json,.txt,application/json,text/plain">
 <script src="logik.js"></script>
+<script src="bild.js"></script>
 <script>
 'use strict';
 const L = window.Logik, $ = s => document.querySelector(s), main = $('#main');
@@ -205,7 +206,7 @@ function ask({ title, text, buttons, check, input }) {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && closeOv) closeOv(null); });
 const pic = (r, cls) => r.image ? `<img class="pic ${cls || ''}" src="${esc(r.image)}" alt="">` : `<div class="pic ${cls || ''}">${HAT}</div>`;
 const chip = (t, on, act, v) => `<button class="chip" data-act="${act}" data-v="${esc(v ?? t)}" aria-pressed="${!!on}">${esc(t)}</button>`;
-const ingLi = (i, f) => i.head ? `<li class="h">${esc(i.name)}</li>` : `<li><b>${esc(L.amountText(i, f))}</b><span>${esc(i.name)}</span></li>`;
+const ingLi = (i, f) => i.head ? `<li class="h">${esc(i.name)}</li>` : `<li><b>${esc(L.amountText(i, f))}</b><span>${esc(L.nameText(i, f))}</span></li>`;
 
 /* ---------- Ansichten ---------- */
 function route() { const h = location.hash.replace(/^#\/?/, ''); return h.startsWith('r/') ? { v: 'recipe', id: decodeURIComponent(h.slice(2)) } : { v: h === 'suche' || h === 'mehr' ? h : 'home' }; }
@@ -283,7 +284,7 @@ function mehr() {
 /* ---------- Neues Rezept: Auswahl, Text, Screenshots ---------- */
 function newSheet() {
   sheet(`<h2>Neues Rezept</h2>
-    <button class="big" data-v="shot">Aus Screenshots<small>Ein oder mehrere Bilder der Beschreibung, Text wird erkannt</small></button>
+    <button class="big" data-v="shot">Aus Screenshots<small>Beschreibung und gern auch das Video: Text und Bild werden übernommen</small></button>
     <button class="big" data-v="text">Text einfügen<small>Kopierte Beschreibung automatisch aufteilen</small></button>
     <button class="big" data-v="hand">Selbst eintragen<small>Für Rezepte, die nur im Video erklärt werden</small></button>`, v => {
     if (v === 'shot') $('#fiShot').click();
@@ -291,11 +292,11 @@ function newSheet() {
     if (v === 'hand') openEditor(null, []);
   });
 }
-function textView(text, shots, info) {
+function textView(text, shots, info, photo) {
   $('#fullSlot').innerHTML = `<div class="full" role="dialog" aria-label="Text prüfen"><div class="in"><div class="bar"><button class="btn" data-act="textCancel">Abbrechen</button><h2>${shots.length ? 'Text prüfen' : 'Text einfügen'}</h2><button class="btn pri" data-act="textGo">Weiter</button></div>
     <p class="mute">${info || (shots.length ? 'Lösche, was nicht zum Rezept gehört, und prüfe vor allem Zahlen und Brüche wie ½.' : 'Füge die ganze Beschreibung ein. Am besten klappt es mit den Überschriften „Zutaten“ und „Zubereitung“, jede Zutat in einer eigenen Zeile.')}</p>
     <textarea id="raw" rows="18" style="margin-top:12px" aria-label="Rezepttext">${esc(text)}</textarea></div></div>`;
-  textView.shots = shots;
+  textView.shots = shots; textView.photo = photo || '';
   if (!shots.length) $('#raw').focus();
 }
 function textGo() {
@@ -303,7 +304,7 @@ function textGo() {
   if (!raw.trim()) return toast('Füge zuerst einen Text ein.');
   const url = raw.match(/https?:\/\/(?:www\.)?instagram\.com\/[^\s"<>]+/i);
   const p = L.parseRecipe(url ? raw.replace(url[0], '') : raw);
-  openEditor({ ...p, source: url ? url[0] : '', categories: [] }, textView.shots, true);
+  openEditor({ ...p, source: url ? url[0] : '', image: textView.photo, categories: [] }, textView.shots, true);
 }
 let ocrLib;
 const abs = f => new URL(f, location.href).href;
@@ -315,14 +316,8 @@ async function loadImg(file) {
   try { await im.decode(); } catch { URL.revokeObjectURL(im.src); throw new Error('Das Bild konnte nicht geöffnet werden.'); }
   return im;
 }
-async function prep(file) { // Graustufen, Dunkelmodus umkehren, kleine Bilder vergrößern
-  const im = await loadImg(file), k = Math.min(Math.max(1, 1400 / im.naturalWidth), 2.5, Math.sqrt(12e6 / (im.naturalWidth * im.naturalHeight)));
-  const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
-  const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(im.src);
-  const d = x.getImageData(0, 0, c.width, c.height), p = d.data; let sum = 0;
-  for (let i = 0; i < p.length; i += 4) sum += p[i] = p[i + 1] = p[i + 2] = p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11;
-  if (sum / (p.length / 4) < 110) for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = 255 - p[i];
-  x.putImageData(d, 0, 0); return c;
+async function openShot(file) {
+  const im = await loadImg(file); try { const src = Bild.toCanvas(im); return { src, info: Bild.analyse(src) }; } finally { URL.revokeObjectURL(im.src); }
 }
 async function runOcr(files) {
   let worker = null, stop = false, at = 0;
@@ -337,16 +332,18 @@ async function runOcr(files) {
     })]);
     if (stop) { worker.terminate(); return; }
     await worker.setParameters({ tessedit_pageseg_mode: '4' });
-    const texts = [];
+    const texts = []; let photo = '';
     for (; at < files.length; at++) {
       ov.querySelector('#ocrT').textContent = `Bild ${at + 1} von ${files.length}`;
-      const c = await prep(files[at]); if (stop) return;
-      const r = await Promise.race([broken, worker.recognize(c)]); if (stop) return;
-      texts.push(r.data.text);
+      const { src, info } = await openShot(files[at]); if (stop) return;
+      if (info.crop && (!photo || info.full)) photo = Bild.cut(Bild.enhance(src, info.crop), info.crop);
+      if (info.full) continue; // Reel im Vollbild: nur Foto, kein Rezepttext
+      const c = Bild.forOcr(src, info), r = await Promise.race([broken, worker.recognize(c, {}, { text: true, blocks: true })]); if (stop) return;
+      texts.push(Bild.lines(r.data, c.width, c.height, info));
     }
     worker.terminate(); close('ok');
-    const t = L.joinTexts(texts);
-    textView(t, files, t.trim() ? '' : 'In den Bildern wurde kein Text gefunden. Du kannst ihn hier selbst einfügen.');
+    const t = L.joinShots(texts);
+    textView(t, files, t.trim() ? '' : 'In den Bildern wurde kein Text gefunden. Du kannst ihn hier selbst einfügen.', photo);
   } catch (e) { if (stop) return; worker && worker.terminate(); close('ok'); fail(e); }
 }
 
@@ -399,22 +396,18 @@ const okUrl = u => { try { return /^https?:$/.test(new URL(u).protocol); } catch
 
 /* ---------- Bild zuschneiden ---------- */
 async function crop(file) {
-  let im; try { im = await loadImg(file); } catch (e) { return fail(e); }
-  const nw = im.naturalWidth, nh = im.naturalHeight; let k, x = 0, y = 0, z = 1, W, H, base;
-  const { ov } = sheet('<h2>Ausschnitt wählen</h2><p class="mute">Bild verschieben, zum Vergrößern zwei Finger oder den Regler benutzen.</p><div class="crop" id="cr" style="margin-top:12px"></div><input type="range" id="crZ" min="1" max="5" step="0.01" value="1" aria-label="Vergrößern"><div class="row"><button class="btn" data-v="x">Abbrechen</button><button class="btn pri" data-v="ok">Übernehmen</button></div>', v => {
-    if (v === 'ok') {
-      const c = document.createElement('canvas'); c.width = 1000; c.height = 750;
-      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1000, 750); g.imageSmoothingQuality = 'high';
-      g.drawImage(im, -x / k, -y / k, W / k, H / k, 0, 0, 1000, 750);
-      if (E) { E.image = c.toDataURL('image/jpeg', .82); edPic(); keepDraft(); }
-    }
-    URL.revokeObjectURL(im.src);
+  let src, info; try { ({ src, info } = await openShot(file)); } catch (e) { return fail(e); }
+  const nw = src.width, nh = src.height; let k, x = 0, y = 0, z = 1, W, H, base, im = src, better = null;
+  const { ov } = sheet('<h2>Ausschnitt wählen</h2><p class="mute">Bild verschieben, zum Vergrößern zwei Finger oder den Regler benutzen.</p><div class="crop" id="cr" style="margin-top:12px"></div><input type="range" id="crZ" min="1" max="5" step="0.01" value="1" aria-label="Vergrößern"><label class="chk" style="margin-top:0"><input type="checkbox" id="crB"><span>Bild verbessern <span class="mute">(heller, klarer, schärfer)</span></span></label><div class="row"><button class="btn" data-v="x">Abbrechen</button><button class="btn pri" data-v="ok">Übernehmen</button></div>', v => {
+    if (v === 'ok' && E) { E.image = Bild.cut(im, { x: -x / k, y: -y / k, w: W / k, h: H / k }); edPic(); keepDraft(); }
   });
-  const box = ov.querySelector('#cr'), zr = ov.querySelector('#crZ'); box.append(im);
+  const box = ov.querySelector('#cr'), zr = ov.querySelector('#crZ'), cb = ov.querySelector('#crB');
+  const pick = () => { if (cb.checked) better ||= Bild.enhance(src, info.crop); im = cb.checked ? better : src; box.replaceChildren(im); put(); };
   W = box.clientWidth; H = box.clientHeight; base = k = Math.max(W / nw, H / nh); x = (W - nw * k) / 2; y = (H - nh * k) / 2;
+  if (info.crop) { z = Math.min(5, Math.max(1, W / info.crop.w / base)); k = base * z; x = -info.crop.x * k; y = -info.crop.y * k; zr.value = z; }
   const put = () => { x = Math.min(0, Math.max(W - nw * k, x)); y = Math.min(0, Math.max(H - nh * k, y)); im.style.transform = `translate(${x}px,${y}px) scale(${k})`; };
   const zoom = (nz, cx, cy) => { z = Math.min(5, Math.max(1, nz)); const nk = base * z; x = cx - (cx - x) * nk / k; y = cy - (cy - y) * nk / k; k = nk; zr.value = z; put(); };
-  put(); zr.oninput = () => zoom(+zr.value, W / 2, H / 2);
+  cb.checked = info.tall; pick(); cb.onchange = pick; zr.oninput = () => zoom(+zr.value, W / 2, H / 2);
   const ps = new Map();
   box.onpointerdown = e => { box.setPointerCapture(e.pointerId); ps.set(e.pointerId, [e.clientX, e.clientY]); };
   box.onpointerup = box.onpointercancel = e => ps.delete(e.pointerId);

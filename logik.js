@@ -50,6 +50,8 @@ function parseIngredient(line) {
   if (!s) return null;
   let t = s;
   for (const [re, to] of WORDS) if (re.test(t)) { t = t.replace(re, to); break; }
+  t = t.replace(new RegExp('^(' + APPROX + NUM + ')\\s*[x×]\\s+(?=\\p{L})', 'iu'), '$1 '); // 12 x Reispapier
+  t = t.replace(new RegExp('^(' + APPROX + NUM + ')\\s*(gestr|gestrichene?r?|geh|gehäufte?r?)\\.?\\s+(EL|TL|Esslöffel|Teelöffel)\\s+(.+)$', 'i'), (m, n, how, u, rest) => n + ' ' + u + ' ' + rest + (/^gestr/i.test(how) ? ' (gestrichen)' : ' (gehäuft)'));
   let m = t.match(LEAD);
   if (m && m[4]) return build(m[1], m[2], m[3], m[4]);
   m = s.match(TRAIL);
@@ -88,6 +90,12 @@ function amountText(i, factor) {
   const num = b && b !== a ? a + '–' + b : a;
   const u = i.unit ? ((i.max || i.amount) * f > 1 ? PLURAL[i.unit] || i.unit : i.unit) : '';
   return u ? num + ' ' + u : num;
+}
+// „1 Würfel oder 2 EL Pulver“: die Alternative im Namen mit umrechnen
+const ALT = new RegExp('(\\b(?:oder|bzw\\.?|or)\\s+' + APPROX + ')(' + NUM + ')(?=\\s*(?:(?:gestr|geh)[a-zäöü]*\\.?\\s+)?(?:' + UNIT_SRC + ')(?:$|[\\s.,;)]))', 'gi');
+function nameText(i, factor) {
+  const f = factor || 1;
+  return i.amount == null || Math.abs(f - 1) < 1e-9 ? i.name : i.name.replace(ALT, (m, pre, n, at, all) => { const u = canonUnit((all.slice(at + m.length).match(/[a-zäöü]+/i) || [''])[0]); return pre + fmtNum(toNum(n, u) * f, u); });
 }
 const ingredientText = i => i.head ? i.name + ':' : [amountText(i), i.name].filter(Boolean).join(' ');
 
@@ -131,14 +139,18 @@ function splitSentences(s) {
     .replace(/([.!?])\s+(?=[A-ZÄÖÜ])/g, '$1\n').split('\n').map(x => x.replace(/\u0001/g, '.').trim()).filter(Boolean);
 }
 
+// Reste falsch gelesener Emojis vor einer Überschrift: „WW Zubereitung:“
+function stripJunk(l) { const r = l.replace(/^[^\s:]{1,3}\s+/, ''); return r !== l && /:$/.test(r) && !H_ING.test(l) && !H_STEP.test(l) && (H_ING.test(r) || H_STEP.test(r)) ? r : l; }
+const splitSlash = s => s.split(/\s+\/\s+/).length > 2 ? s.split(/\s+\/\s*|\s*\/\s+/).map(x => x.trim()).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1)) : [s];
+
 function parseRecipe(text) {
   const lines = String(text || '').split(/\r?\n/).map(cleanLine).filter(l => /[\p{L}\p{N}]/u.test(l) && !/^@[\w.]+$/.test(l));
   const out = { title: '', servings: findServings(lines.join('\n')), ingredients: [], steps: [], notes: '' };
   const intro = [], ing = [], steps = [], notes = [];
-  const hasIng = lines.some(l => H_ING.test(stripBullet(l))), hasStep = lines.some(l => H_STEP.test(stripBullet(l)));
+  const hasIng = lines.some(l => H_ING.test(stripJunk(stripBullet(l)))), hasStep = lines.some(l => H_STEP.test(stripJunk(stripBullet(l))));
   let mode = 'intro', numbered = false;
-  for (const raw of lines) {
-    const l = stripBullet(raw);
+  for (const [at0, raw] of lines.entries()) {
+    const l = stripJunk(stripBullet(raw));
     if (!l) continue;
     let m;
     if ((m = l.match(H_ING)) && (l.length < 60 || /^.{0,30}:/.test(l))) {
@@ -156,7 +168,8 @@ function parseRecipe(text) {
       continue;
     }
     if (H_NOTE.test(l) && mode !== 'intro') mode = 'note';
-    if (mode === 'intro' && !hasIng && isQty(l)) mode = 'ing';
+    // Zutaten beginnen mit einer Menge oder einer Gruppe wie „Teig:“, auf die eine Menge folgt
+    if (mode === 'intro' && !hasIng && (isQty(l) || /:$/.test(l) && l.length < 50 && at0 > 0 && lines[at0 + 1] && isQty(stripBullet(lines[at0 + 1])))) mode = 'ing';
     if (mode === 'ing' && STEPNO.test(l)) mode = 'step';
     // Ohne Überschrift „Zubereitung“: ganze Sätze nach den Zutaten sind Schritte
     if (mode === 'ing' && !hasStep && ing.length > 1 && !isQty(l) && !/:$/.test(l) && (l.length > 60 || /[.!]$/.test(l) && l.split(' ').length > 3)) mode = 'step';
@@ -185,27 +198,45 @@ function parseRecipe(text) {
     out.title = t.replace(/^rezept\s*(?:für)?\s*:\s*/i, '').replace(/[\s:–|&-]+$/, '');
   }
   out.ingredients = ing.map(parseIngredient).filter(Boolean);
-  const st = steps.filter(Boolean);
+  const st = steps.filter(Boolean).flatMap(splitSlash);
   out.steps = st.length === 1 && st[0].length > 120 ? splitSentences(st[0]) : st;
   out.notes = intro.concat(notes).join('\n');
   return out;
 }
 
-/* Mehrere Screenshots zusammensetzen, doppelte Zeilen am Übergang entfernen */
-function joinTexts(texts) {
-  const norm = l => l.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-  let A = [];
-  for (const t of texts) {
-    const B = t.split('\n').map(x => x.trim()).filter(Boolean);
+/* Mehrere Screenshots zusammensetzen. Reihenfolge egal: Überlappende Zeilen zeigen, was zuerst kommt.
+   Eingabe: je Bild eine Liste {t, wrap}, Ausgabe: Text mit zusammengefügten Umbrüchen */
+const lineKey = t => t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+function alike(a, b) { // gleich trotz kleiner Lesefehler
+  if (a === b) return a.length > 0;
+  const n = Math.max(a.length, b.length);
+  if (n < 8 || Math.abs(a.length - b.length) > n * .2 || a.replace(/\D/g, '') !== b.replace(/\D/g, '')) return false;
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const r = [i]; for (let j = 1; j <= b.length; j++) r[j] = Math.min(row[j] + 1, r[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); row = r; }
+  return row[b.length] <= n * .2;
+}
+function overlap(A, B) {
+  const a = A.map(x => lineKey(x.t)), b = B.map(x => lineKey(x.t)), n = a.length, m = b.length;
+  const T = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1)), eq = a.map(x => b.map(y => alike(x, y)));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) T[i][j] = eq[i][j] ? T[i + 1][j + 1] + 1 : Math.max(T[i + 1][j], T[i][j + 1]);
+  const hit = []; let i = 0, j = 0;
+  while (i < n && j < m) if (eq[i][j]) hit.push([i++, j++]); else if (T[i + 1][j] >= T[i][j + 1]) i++; else j++;
+  if (hit.length < 2) return null;
+  const [i0, j0] = hit[0], [i1, j1] = hit[hit.length - 1], chars = hit.reduce((s, h) => s + a[h[0]].length, 0);
+  if (chars < 12 || hit.length < .6 * (Math.max(i1 - i0, j1 - j0) + 1) || Math.min(i0, j0) > 3 || Math.min(n - i1, m - j1) > 4) return null;
+  const head = i0 >= j0 ? A.slice(0, i0) : B.slice(0, j0), tail = n - i1 >= m - j1 ? A.slice(i1 + 1) : B.slice(j1 + 1);
+  const mid = A.slice(i0, i1 + 1); mid[0] = i0 >= j0 ? A[i0] : B[j0];
+  return { chars, lines: head.concat(mid, tail) };
+}
+function joinShots(shots) {
+  const S = shots.filter(s => s.length);
+  for (;;) {
     let best = null;
-    for (let i = Math.max(0, A.length - 25); i < A.length; i++) for (let j = 0; j < Math.min(25, B.length); j++) {
-      let n = 0, chars = 0;
-      while (i + n < A.length && j + n < B.length && norm(A[i + n]) && norm(A[i + n]) === norm(B[j + n])) { chars += norm(A[i + n]).length; n++; }
-      if ((n >= 2 || chars >= 12) && A.length - i - n <= 4 && j <= 6 && (!best || chars > best.chars)) best = { i, j, n, chars };
-    }
-    A = best ? A.slice(0, best.i + best.n).concat(B.slice(best.j + best.n)) : A.concat(B);
+    for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) { const o = overlap(S[i], S[j]); if (o && (!best || o.chars > best.chars)) best = { ...o, i, j }; }
+    if (!best) break;
+    S[best.i] = best.lines; S.splice(best.j, 1);
   }
-  return A.join('\n');
+  return S.map(s => s.reduce((t, l, i) => t + (i ? l.wrap ? ' ' : '\n' : '') + l.t, '')).join('\n');
 }
 
 /* ---------- Zutaten für die Suche ---------- */
@@ -214,7 +245,7 @@ const W = '[a-zäöüß]*';
 const FOODS = [
   ['w', 'Tomatenmark', 'tomatenmark|passierte tomaten|passata|tomato paste'], ['w', 'Paprikapulver', 'paprikapulver|paprika edelsüß|paprika \\(?(?:edelsüß|rosenscharf|geräuchert)|(?:geräuchertes?|edelsüßes?) paprika' + W],
   ['w', 'Knoblauchpulver', 'knoblauch(?:pulver|granulat)|garlic powder'], ['w', 'Zwiebelpulver', 'zwiebel(?:pulver|granulat)|onion powder'],
-  ['w', 'Brühe', W + 'brühe' + W + '|' + W + 'fond\\b|bouillon|broth|stock'], ['w', 'Stärke', W + 'stärke\\b|cornstarch'],
+  ['w', 'Brühe', W + 'brüh(?:e|würfel|pulver)' + W + '|' + W + 'fond\\b|bouillon|broth|stock'], ['w', 'Stärke', W + 'stärke\\b|cornstarch'],
   ['w', 'Essig', W + 'essig|vinegar'], ['w', 'Erdnussbutter', 'erdnuss(?:butter|mus)|peanut butter'],
   ['w', 'Öl', W + 'öl\\b|olive oil|\\boil\\b'], ['w', 'Mehl', W + 'mehl\\b|flour'],
   ['g', 'Knoblauch', 'knoblauch' + W + '|garlic'], ['w', 'Schnittlauch', 'schnittlauch|chives'],
@@ -264,6 +295,6 @@ function recipeFoods(r) {
   return set;
 }
 
-root.Logik = { parseIngredient, parseRecipe, ingredientText, amountText, joinTexts, foodsOf, recipeFoods, findServings, GROUPS, FOOD_GROUP };
+root.Logik = { parseIngredient, parseRecipe, ingredientText, amountText, nameText, joinShots, foodsOf, recipeFoods, findServings, GROUPS, FOOD_GROUP };
 if (typeof module !== 'undefined' && module.exports) module.exports = root.Logik;
 })(typeof window !== 'undefined' ? window : globalThis);

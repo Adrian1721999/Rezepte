@@ -1,6 +1,6 @@
 /* Offline-Betrieb: App-Dateien aus dem Netz (sonst Zwischenspeicher), Texterkennung nach dem ersten Laden aus dem Zwischenspeicher */
-const PRE = 'rezepte-app-', SHELL = PRE + 'shell-1', OCR = PRE + 'ocr-7';
-const FILES = ['./', 'logik.js', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-512.png'];
+const PRE = 'rezepte-app-', SHELL = PRE + 'shell-2', OCR = PRE + 'ocr-7';
+const FILES = ['./', 'logik.js', 'bild.js', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-512.png'];
 const HEAVY = /(?:tesseract[\w.-]*\.js|worker\.min\.js|traineddata\.gz)$/;
 
 self.addEventListener('install', e => e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
