@@ -17,7 +17,7 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#f2f6f1,#0f1512);--card:light-dark(#ffffff,#1a221d);--ink:light-dark(#15231b,#eef4ef);--mute:light-dark(#566259,#a0ada4);
 --line:light-dark(#d8e1d8,#2c3830);--acc:light-dark(#1d6b45,#6cc795);--accink:light-dark(#ffffff,#0c1a12);--tint:light-dark(#dfecdf,#22332a);
---warm:light-dark(#fff0c9,#3a3117);--bad:light-dark(#b3261e,#ff8a80);--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
+--gold:light-dark(#c98200,#ffc93c);--warm:light-dark(#fff0c9,#3a3117);--bad:light-dark(#b3261e,#ff8a80);--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
 *{box-sizing:border-box;min-width:0;touch-action:manipulation}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 ui-rounded,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button,input,textarea{font:inherit;color:inherit}
@@ -54,6 +54,13 @@ label.f,.f{display:block;font-weight:700;margin:22px 0 6px}
 .card[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:-1px}
 .card .tick{position:absolute;top:8px;right:8px;width:30px;height:30px;padding:0;border-radius:50%;background:var(--card);border:2px solid var(--acc);display:grid;place-items:center;color:var(--accink);font-weight:800}
 .card[aria-pressed=true] .tick{background:var(--acc)}
+.cw{position:relative;display:grid}
+.star{width:44px;height:44px;flex:none;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;color:var(--mute)}
+.star svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.star[aria-pressed=true]{color:var(--gold)}
+.star[aria-pressed=true] svg{fill:currentColor}
+.cw .star{position:absolute;top:8px;right:8px}
+.ttl{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .pic{object-fit:cover;display:block;background:var(--tint)}
 div.pic{display:grid;place-items:center;color:var(--acc)}
 div.pic svg{width:38%;max-width:110px}
@@ -197,7 +204,7 @@ const setMeta = (k, v) => tx('readwrite', (r, m) => { m.put(v, k); });
 const getMeta = k => tx('readonly', (r, m) => m.get(k));
 
 /* ---------- Zustand ---------- */
-const S = { recipes: [], cats: [], q: '', cat: '', picked: new Set(), sel: null, serv: {}, backup: null, changed: 0, draft: null, weeks: {}, off: 0, foods: {}, scroll: 0 };
+const S = { recipes: [], cats: [], q: '', cat: '', fav: false, picked: new Set(), sel: null, serv: {}, backup: null, changed: 0, draft: null, weeks: {}, off: 0, foods: {}, scroll: 0 };
 let E = null; // offener Editor
 const byName = (a, b) => a.title.localeCompare(b.title, 'de');
 const recipe = id => S.recipes.find(r => r.id === id);
@@ -242,6 +249,7 @@ function ask({ title, text, buttons, check, input }) {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && closeOv) closeOv(null); });
 const pic = (r, cls) => r.image ? `<img class="pic ${cls || ''}" src="${esc(r.image)}" alt="">` : `<div class="pic ${cls || ''}">${HAT}</div>`;
 const chip = (t, on, act, v) => `<button class="chip" data-act="${act}" data-v="${esc(v ?? t)}" aria-pressed="${!!on}">${esc(t)}</button>`;
+const star = r => `<button class="star" data-act="fav" data-v="${esc(r.id)}" aria-pressed="${!!r.fav}" aria-label="${esc(r.title)} als Favorit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg></button>`;
 const ingLi = (i, f) => i.head ? `<li class="h">${esc(i.name)}</li>` : `<li><b>${esc(L.amountText(i, f))}</b><span>${esc(L.nameText(i, f))}</span></li>`;
 
 /* ---------- Ansichten ---------- */
@@ -263,14 +271,14 @@ function home() {
   main.innerHTML = `<div class="bar"><h1>Rezepte</h1>${S.sel ? '' : '<button class="btn" data-act="selStart">Auswählen</button>'}</div>${draftNote()}
     ${due ? '<div class="note"><span><b>Zeit für ein Backup.</b> Deine Rezepte und Wochenpläne liegen nur auf diesem Gerät.</span><div class="row"><button class="btn pri" data-act="backup">Backup erstellen</button></div></div>' : ''}
     <input type="search" id="q" placeholder="Rezept suchen" aria-label="Rezept suchen" value="${esc(S.q)}" autocomplete="off">
-    <div class="chips scroll">${chip('Alle', !S.cat, 'cat', '')}${S.cats.map(c => chip(c, S.cat === c, 'cat')).join('')}</div><div id="list"></div>`;
+    <div class="chips scroll">${chip('Alle', !S.cat && !S.fav, 'cat', '')}${chip('★ Favoriten', S.fav, 'favOnly', '')}${S.cats.map(c => chip(c, S.cat === c, 'cat')).join('')}</div><div id="list"></div>`;
   list();
 }
 function draftNote() { return S.draft ? '<div class="note"><span><b>Nicht gespeicherter Entwurf:</b> ' + esc(S.draft.title || 'ohne Titel') + '</span><div class="row"><button class="btn pri" data-act="draftOpen">Weiter bearbeiten</button><button class="btn" data-act="draftDrop">Verwerfen</button></div></div>' : ''; }
 function list() {
   const q = S.q.trim().toLowerCase();
-  const rs = S.recipes.filter(r => (!S.cat || r.categories.includes(S.cat)) && (!q || r.title.toLowerCase().includes(q) || r.ingredients.some(i => i.name.toLowerCase().includes(q))));
-  $('#list').innerHTML = rs.length ? '<div class="grid">' + rs.map(r => card(r, r.categories.join(', '))).join('') + '</div>' : '<div class="empty"><h2>Nichts gefunden</h2><p class="mute">Ändere die Suche oder wähle eine andere Kategorie.</p></div>';
+  const rs = S.recipes.filter(r => (!S.fav || r.fav) && (!S.cat || r.categories.includes(S.cat)) && (!q || r.title.toLowerCase().includes(q) || r.ingredients.some(i => i.name.toLowerCase().includes(q))));
+  $('#list').innerHTML = rs.length ? '<div class="grid">' + rs.map(r => card(r, r.categories.join(', '))).join('') + '</div>' : S.fav && !S.recipes.some(r => r.fav) ? '<div class="empty"><h2>Noch keine Favoriten</h2><p class="mute">Tippe bei einem Rezept auf den Stern, dann findest du es hier wieder.</p></div>' : '<div class="empty"><h2>Nichts gefunden</h2><p class="mute">Ändere die Suche oder wähle eine andere Kategorie.</p></div>';
 }
 /* ---------- Nährwerte ---------- */
 const nutri = r => Naehr.nutrition(r, S.foods, L.buyKey);
@@ -314,7 +322,7 @@ function cleanFoods(o) {
 }
 function card(r, sub) {
   const sel = S.sel && route().v === 'home';
-  return `<button class="card" data-act="${sel ? 'selTap' : 'open'}" data-v="${esc(r.id)}" ${sel ? `aria-pressed="${S.sel.has(r.id)}"` : ''}>${pic(r)}${sel ? `<i class="tick">${S.sel.has(r.id) ? '✓' : ''}</i>` : ''}<b>${esc(r.title)}</b><span>${esc(sub)}</span>${kcLine(r)}</button>`;
+  return `<div class="cw"><button class="card" data-act="${sel ? 'selTap' : 'open'}" data-v="${esc(r.id)}" ${sel ? `aria-pressed="${S.sel.has(r.id)}"` : ''}>${pic(r)}${sel ? `<i class="tick">${S.sel.has(r.id) ? '✓' : ''}</i>` : ''}<b>${esc(r.title)}</b><span>${esc(sub)}</span>${kcLine(r)}</button>${sel ? '' : star(r)}</div>`;
 }
 function suche() {
   const all = S.recipes.map(r => ({ r, f: L.recipeFoods(r) })), count = {};
@@ -334,7 +342,7 @@ function detail({ id }) {
   if (!r) { main.innerHTML = '<div class="empty"><h2>Rezept nicht gefunden</h2><a href="#/">Zur Übersicht</a></div>'; return; }
   const n = S.serv[id] || r.servings;
   main.innerHTML = `<div class="bar"><button class="btn" data-act="back">‹ Zurück</button><div style="display:flex;gap:8px"><button class="btn" data-act="share" data-v="${esc(id)}">Teilen</button><button class="btn" data-act="edit" data-v="${esc(id)}">Bearbeiten</button></div></div>
-    ${pic(r, 'hero')}<h1>${esc(r.title)}</h1>${r.categories.length ? `<p class="mute" style="margin-top:6px">${esc(r.categories.join(' · '))}</p>` : ''}
+    ${pic(r, 'hero')}<div class="ttl"><h1>${esc(r.title)}</h1>${star(r)}</div>${r.categories.length ? `<p class="mute" style="margin-top:6px">${esc(r.categories.join(' · '))}</p>` : ''}
     ${nutBox(r)}<div class="serv"><span id="servL"></span><div class="stp"><button data-act="serv" data-v="-1" aria-label="Weniger Personen">−</button><output id="servN"></output><button data-act="serv" data-v="1" aria-label="Mehr Personen">+</button></div></div>
     <button class="btn" data-act="planRecipe" data-v="${esc(id)}" style="width:100%;margin-top:10px">In die Woche einplanen</button>
     <section class="sec"><h2>Zutaten</h2><ul class="ings" id="ings"></ul></section>
@@ -564,7 +572,7 @@ async function edSave(btn) {
   if (!r.servings || r.servings < 1 || r.servings > 99) { $('#eP').focus(); return toast('Trag ein, für wie viele Personen es ist (1 bis 99).'); }
   if (r.source && !okUrl(r.source)) { $('#eL').focus(); return toast('Der Link ist nicht gültig.'); }
   btn.disabled = true;
-  r.id ||= uid(); r.created ||= Date.now(); r.updated = Date.now();
+  r.id ||= uid(); r.created ||= Date.now(); r.updated = Date.now(); r.fav = !!recipe(r.id)?.fav;
   try {
     await saveRecipes([r], [...new Set([...S.cats, ...r.categories])]);
     await dropDraft(); delete S.serv[r.id]; closeFull(); toast('Gespeichert');
@@ -603,7 +611,7 @@ async function crop(file) {
 /* ---------- Teilen, Backup, Import ---------- */
 async function sendFile(recipes, name, typ) {
   const cats = typ === 'backup' ? S.cats : [...new Set(recipes.flatMap(r => r.categories))];
-  const json = JSON.stringify({ app: 'rezepte', version: 1, typ, erstellt: new Date().toISOString(), categories: cats, recipes, ...(typ === 'backup' ? { wochen: S.weeks, naehrwerte: S.foods } : {}) });
+  const json = JSON.stringify({ app: 'rezepte', version: 1, typ, erstellt: new Date().toISOString(), categories: cats, recipes: typ === 'backup' ? recipes : recipes.map(({ fav, ...r }) => r), ...(typ === 'backup' ? { wochen: S.weeks, naehrwerte: S.foods } : {}) });
   const tries = [new File([json], name + '.json', { type: 'application/json' }), new File([json], name + '.txt', { type: 'text/plain' })];
   const file = navigator.canShare && matchMedia('(pointer:coarse)').matches && tries.find(f => navigator.canShare({ files: [f] }));
   if (file) {
@@ -625,14 +633,14 @@ function cleanRecipe(o) { // Fremde Dateien streng prüfen
   return { id: str(o.id, 60) || uid(), title, servings: Math.min(99, Math.round(num(o.servings) || 2)) || 1, image: typeof o.image === 'string' && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(o.image) ? o.image : '',
     ingredients: arr(o.ingredients).filter(i => i && typeof i.name === 'string').map(i => i.head ? { head: true, name: str(i.name, 200) } : { amount: num(i.amount), max: num(i.max), unit: str(i.unit, 20), name: str(i.name, 300) }),
     steps: arr(o.steps).map(s => str(s, 5000)).filter(Boolean), categories: [...new Set(arr(o.categories).map(c => str(c, 40).trim()).filter(Boolean))], notes: str(o.notes, 10000),
-    source: okUrl(o.source) ? str(o.source, 1000) : '', created: num(o.created) || Date.now(), updated: num(o.updated) || Date.now() };
+    source: okUrl(o.source) ? str(o.source, 1000) : '', created: num(o.created) || Date.now(), updated: num(o.updated) || Date.now(), fav: o.fav === true };
 }
 async function importFile(file) {
   let data; try { data = JSON.parse(await file.text()); } catch { return fail(new Error('Die Datei ist keine gültige Rezepte-Datei.')); }
   if (!data || data.app !== 'rezepte' || !Array.isArray(data.recipes)) return fail(new Error('Die Datei stammt nicht aus dieser Rezepte-App.'));
   const inc = data.recipes.map(cleanRecipe).filter(Boolean), out = [], ids = {}; let all = null, skipped = 0;
   for (const r of inc) {
-    const was = r.id;
+    const was = r.id; if (data.typ !== 'backup') r.fav = false;
     const same = x => x.id === r.id || x.title.toLowerCase() === r.title.toLowerCase();
     const dup = S.recipes.find(x => x.id === r.id) || S.recipes.find(same);
     if (dup) {
@@ -642,7 +650,7 @@ async function importFile(file) {
         v = (inc.length > 1 ? a.v : a) || 'skip'; if (inc.length > 1 && a.all) all = v;
       }
       if (v === 'skip') { skipped++; ids[was] = dup.id; continue; }
-      if (v === 'rep') r.id = dup.id; else { r.id = uid(); r.title += ' (Kopie)'; }
+      if (v === 'rep') { r.id = dup.id; r.fav ||= !!dup.fav; } else { r.id = uid(); r.title += ' (Kopie)'; }
     } else if (out.some(x => x.id === r.id)) r.id = uid();
     out.push(r); ids[was] ||= r.id;
   }
@@ -672,7 +680,9 @@ const ACT = {
   exTap: async v => { await editWeek(w => { w.extra[v].done = !w.extra[v].done; }); keepScroll(); }, exDel: async v => { await editWeek(w => { w.extra.splice(+v, 1); }); keepScroll(); },
   buyReset: async () => { if (!await ask({ title: 'Alle Haken entfernen?', buttons: [['Abbrechen', 0], ['Entfernen', 1, 'pri']] })) return; await editWeek(w => { w.checks = {}; w.extra.forEach(x => x.done = false); }); keepScroll(); },
   new: newSheet, import: () => $('#fiJson').click(), backup, textGo, textCancel: async () => { if (!$('#raw').value.trim() || await ask({ title: 'Text verwerfen?', buttons: [['Weiter bearbeiten', 0], ['Verwerfen', 1, 'bad']] })) closeFull(); },
-  cat: v => { S.cat = v; const x = $('.chips.scroll').scrollLeft; home(); $('.chips.scroll').scrollLeft = x; }, open: v => { S.scroll = scrollY; location.hash = '#/r/' + encodeURIComponent(v); },
+  fav: async v => { const r = recipe(v), on = !r.fav; await saveRecipes([{ ...r, fav: on }]); document.querySelectorAll('.star').forEach(b => { if (b.dataset.v === v) b.setAttribute('aria-pressed', on); }); if (S.fav && route().v === 'home') list(); toast(on ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt'); },
+  favOnly: () => { S.fav = !S.fav; ACT.cat(S.cat); },
+  cat: (v, b) => { S.cat = v; if (b && !v) S.fav = false; const x = $('.chips.scroll').scrollLeft; home(); $('.chips.scroll').scrollLeft = x; }, open: v => { S.scroll = scrollY; location.hash = '#/r/' + encodeURIComponent(v); },
   back: () => { history.length > 1 && S.nav ? history.back() : location.hash = '#/'; },
   pick: v => { S.picked.has(v) ? S.picked.delete(v) : S.picked.add(v); suche(); scrollTo(0, 0); }, pickClear: () => { S.picked.clear(); suche(); },
   serv: v => { const r = recipe(route().id); servings(r, Math.min(99, Math.max(1, S.serv[r.id] + +v))); },
