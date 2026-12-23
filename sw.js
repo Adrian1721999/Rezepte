@@ -1,5 +1,5 @@
 /* Offline-Betrieb: App-Dateien aus dem Netz (sonst Zwischenspeicher), Texterkennung nach dem ersten Laden aus dem Zwischenspeicher */
-const PRE = 'rezepte-app-', SHELL = PRE + 'shell-5', OCR = PRE + 'ocr-7';
+const PRE = 'rezepte-app-', SHELL = PRE + 'shell-6', OCR = PRE + 'ocr-7';
 const FILES = ['./', 'logik.js', 'bild.js', 'naehrwerte.js', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-512.png'];
 const HEAVY = /(?:tesseract[\w.-]*\.js|worker\.min\.js|traineddata\.gz)$/;
 

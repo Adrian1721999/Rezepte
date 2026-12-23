@@ -271,11 +271,26 @@ const FOODS = [
   ['m', 'Milch', W + 'milch\\b|haferdrink|\\bmilk\\b'], ['m', 'Butter', '\\bbutter\\b|margarine'], ['m', 'Ei', '\\beier\\b|\\bei\\b|eigelbe?|eiweiße?|\\beggs?\\b'],
   ['w', 'Nudeln', W + 'nudel' + W + '|spaghetti|penne|pasta|linguine|tagliatelle|rigatoni|fusilli|lasagneplatten|gnocchi|noodles'], ['w', 'Reis', '\\breis\\b|' + W + '(?:basmati|jasmin|milch|risotto)reis|\\brice\\b'],
   ['w', 'Haferflocken', 'haferflocken|\\boats\\b'], ['w', 'Zucker', W + 'zucker\\b|\\bsugar\\b'], ['w', 'Salz', W + 'salz\\b|\\bsalt\\b'], ['w', 'Pfeffer', '\\bpfeffer\\b|\\bpepper\\b'],
-  ['w', 'Zitrone', 'zitrone' + W + '|lemons?'], ['w', 'Limette', 'limette' + W + '|limes?\\b'], ['w', 'Apfel', '\\bapfel\\b|\\bäpfel\\b|apples?'], ['w', 'Banane', 'banane' + W + '|bananas?'],
+  ['w', 'Zitrone', 'zitrone' + W + '|lemons?'], ['w', 'Limette', 'limette' + W + '|limes?\\b'], ['w', 'Apfel', '\\bapfel\\b|(?<![a-zäöüß])äpfel\\b|apples?'], ['w', 'Banane', 'banane' + W + '|bananas?'],
   ['w', 'Beeren', W + 'beere' + W + '|\\w*berr(?:y|ies)'], ['w', 'Schokolade', W + 'schoko' + W + '|kuvertüre|chocolate'], ['w', 'Nüsse', W + 'n(?:uss|üsse)\\b|mandel' + W + '|cashew' + W + '|pistazie' + W]
 ].map(([g, name, re]) => ({ g, name, re: new RegExp('(?:' + re + ')', 'gi') }));
 const GROUPS = { g: 'Gemüse', f: 'Fleisch, Fisch & Tofu', m: 'Milchprodukte & Eier', w: 'Weitere' };
 const FOOD_GROUP = Object.fromEntries(FOODS.map(f => [f.name, f.g]));
+
+// Feinere Gruppen für die Zutatensuche (die Einkaufsliste nutzt GROUPS)
+const FIND_GROUPS = { g: 'Gemüse', o: 'Obst', f: 'Fleisch, Fisch & Tofu', m: 'Milchprodukte & Eier', n: 'Nudeln, Reis & Backen', k: 'Kräuter & Gewürze', s: 'Öl, Saucen & Brühe', b: 'Nüsse & Süßes', w: 'Weitere' };
+const FIND_RULES = [
+  ['k', /pulver$|^(?:salz|pfeffer|schnittlauch)$|petersilie|basilikum|oregano|thymian|rosmarin|koriander|minze|dill|salbei|majoran|lorbeer|kräuter|gewürz|kümmel|kurkuma|curry(?!paste|sauce|soße)|zimt|muskat|nelke|kardamom|safran|sumach|za.?atar|garam|estragon|bärlauch|kresse|sesam|vanille/i, /back|pudding|protein|eiweiß|kakao|milch/i],
+  ['s', /^(?:öl|essig|brühe|tomatenmark)$|sauce|soße|sosse|senf|ketchup|mayo|pesto|paste$|tahin|sriracha|tabasco|balsamico|sirup.*agave|harissa|sambal|\bwein\b|wein$|worcester|miso/i, /schwein/i],
+  ['b', /^(?:zucker|schokolade|nüsse|erdnussbutter)$|honig|sirup|marmelade|konfitüre|nutella|kakao|keks|marzipan|nougat|süßstoff|erythrit|xylit|dattel|rosine|kerne$|samen$|mus$|kokosraspel/i, /apfelmus|granatapfel/i],
+  ['n', /^(?:nudeln|reis|haferflocken|mehl|stärke)$|brot|brötchen|toast|bulgur|couscous|quinoa|hirse|grieß|polenta|teig|hefe|backpulver|natron|puddingpulver|tortilla|wrap|panko|paniermehl|semmel|flocken$|müsli|gelatine|seitan/i],
+  ['o', /^(?:zitrone|limette|apfel|banane|beeren)$|orange|mandarine|birne|mango|ananas|kiwi|pfirsich|nektarine|aprikose|pflaume|zwetschge|kirsch|traube|melone|granatapfel|feige|grapefruit|apfelmus|maracuja|papaya|rhabarber|obst/i],
+];
+function findGroup(name) {
+  const g = FOOD_GROUP[name]; if (g && g !== 'w') return g;
+  const r = FIND_RULES.find(([, re, no]) => re.test(name) && !(no && no.test(name)));
+  return r ? r[0] : 'w';
+}
 
 function foodsOf(name) {
   let s = ' ' + name.normalize('NFC').toLowerCase().replace(/\([^)]*\)/g, ' ') + ' ';
@@ -335,6 +350,6 @@ function shoppingList(meals) {
   })).sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 
-root.Logik = { shoppingList, buyKey, baseName, parseIngredient, parseRecipe, ingredientText, amountText, nameText, joinShots, foodsOf, recipeFoods, findServings, GROUPS, FOOD_GROUP };
+root.Logik = { shoppingList, buyKey, baseName, parseIngredient, parseRecipe, ingredientText, amountText, nameText, joinShots, foodsOf, recipeFoods, findServings, GROUPS, FOOD_GROUP, FIND_GROUPS, findGroup };
 if (typeof module !== 'undefined' && module.exports) module.exports = root.Logik;
 })(typeof window !== 'undefined' ? window : globalThis);

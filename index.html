@@ -54,6 +54,21 @@ label.f,.f{display:block;font-weight:700;margin:22px 0 6px}
 .card[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:-1px}
 .card .tick{position:absolute;top:8px;right:8px;width:30px;height:30px;padding:0;border-radius:50%;background:var(--card);border:2px solid var(--acc);display:grid;place-items:center;color:var(--accink);font-weight:800}
 .card[aria-pressed=true] .tick{background:var(--acc)}
+.pk{margin-top:14px}
+.pk .row{margin-top:12px}
+.fnd{margin-top:16px}
+.grps{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.grps>div+div{border-top:1px solid var(--line)}
+.grps .chips{padding:2px 14px 16px}
+.grps .chip{background:var(--bg)}
+.grps .chip[aria-pressed=true]{background:var(--acc)}
+.grp{width:100%;min-height:54px;padding:8px 14px 8px 16px;display:flex;align-items:center;gap:10px;text-align:start;font-weight:700}
+.grp:focus-visible{outline-offset:-3px}
+.grp span{flex:1}
+.grp small{color:var(--mute);font-size:15px;font-weight:600}
+.grp svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.grp[aria-expanded=true] svg{transform:rotate(180deg)}
+#hits{scroll-margin-top:calc(var(--sat) + 12px)}
 .cw{position:relative;display:grid}
 .star{width:44px;height:44px;flex:none;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;color:var(--mute)}
 .star svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
@@ -142,6 +157,8 @@ progress{width:100%;height:12px;accent-color:var(--acc)}
 .nut{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:16px}
 .nut div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 4px;text-align:center}
 .nut b{display:block;font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums}.nut small{font-size:12px;color:var(--mute);display:block}
+.nutg{background:var(--tint);border-radius:14px;padding:10px 14px;margin-top:6px;font-size:15px;line-height:1.4;font-variant-numeric:tabular-nums}
+.nuth{font-size:15px;font-weight:700;margin-top:16px}.nuth+.nut{margin-top:6px}
 .nutx{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px}
 .nutx p{font-size:14px;line-height:1.35}.nutx button{flex:none;min-height:44px;color:var(--acc);font-weight:600;font-size:15px}
 .nl{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;text-align:start;min-height:54px;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -204,7 +221,7 @@ const setMeta = (k, v) => tx('readwrite', (r, m) => { m.put(v, k); });
 const getMeta = k => tx('readonly', (r, m) => m.get(k));
 
 /* ---------- Zustand ---------- */
-const S = { recipes: [], cats: [], q: '', cat: '', fav: false, picked: new Set(), sel: null, serv: {}, backup: null, changed: 0, draft: null, weeks: {}, off: 0, foods: {}, scroll: 0 };
+const S = { recipes: [], cats: [], q: '', cat: '', fav: false, fq: '', open: new Set(), picked: new Set(), sel: null, serv: {}, backup: null, changed: 0, draft: null, weeks: {}, off: 0, foods: {}, scroll: 0 };
 let E = null; // offener Editor
 const byName = (a, b) => a.title.localeCompare(b.title, 'de');
 const recipe = id => S.recipes.find(r => r.id === id);
@@ -287,12 +304,12 @@ function kcLine(r) { const n = nutri(r); return n.any ? `<span class="kc">${n.mi
 function nutBox(r) {
   const n = nutri(r); if (!n.rows.length) return '';
   const names = n.miss.map(m => L.baseName(m.i.name));
-  return `<section aria-label="Nährwerte pro Person">${n.any ? '<div class="nut">' + [['kcal', ''], ['Eiweiß', ' g'], ['Kohlenh.', ' g'], ['Fett', ' g']].map(([t, u], i) => `<div><b>${nr(n.per[i])}${u}</b><small>${t}</small></div>`).join('') + '</div>' : ''}
-    <div class="nutx"><p class="mute">${n.any ? 'Pro Person, geschätzt.' : 'Nährwerte nicht berechenbar.'}${names.length ? ' Ohne: ' + esc(names.slice(0, 3).join(', ')) + (names.length > 3 ? ' und ' + (names.length - 3) + ' weitere' : '') : ''}</p><button data-act="nutList" data-v="${esc(r.id)}">Details</button></div></section>`;
+  return `<section aria-label="Nährwerte">${n.any ? '<p class="nuth">Pro Person</p><div class="nut">' + [['kcal', ''], ['Eiweiß', ' g'], ['Kohlenh.', ' g'], ['Fett', ' g']].map(([t, u], i) => `<div><b>${nr(n.per[i])}${u}</b><small>${t}</small></div>`).join('') + '</div><p class="nutg" id="nutG" aria-live="polite"></p>' : ''}
+    <div class="nutx"><p class="mute">${n.any ? 'Geschätzte Werte.' : 'Nährwerte nicht berechenbar.'}${names.length ? ' Ohne: ' + esc(names.slice(0, 3).join(', ')) + (names.length > 3 ? ' und ' + (names.length - 3) + ' weitere' : '') : ''}</p><button data-act="nutList" data-v="${esc(r.id)}">Details</button></div></section>`;
 }
 function nutList(id) {
-  const r = recipe(id), n = nutri(r), rows = n.rows;
-  sheet(`<h2>So wird gerechnet</h2><p class="mute">Für das ganze Rezept (${persons(r.servings)}). Tippe auf eine Zutat, um eigene Werte einzutragen, z. B. von der Packung.</p><div style="margin-top:8px">${rows.map((x, i) => `<button class="nl" data-v="${i}"><span>${esc(L.baseName(x.i.name))}<small>${esc(L.amountText(x.i))}${x.g != null && x.i.unit !== 'g' ? ' ≈ ' + nr(x.g) + ' g' : ''}${x.mine ? ' · eigene Werte' : ''}</small></span><span>${x.v ? nr(x.v[0]) + ' kcal<small>' + nr(x.v[1]) + ' g Eiweiß</small>' : `<small class="${x.miss ? 'w' : ''}">${x.why}</small>`}</span></button>`).join('')}</div>
+  const r = recipe(id), n = nutri(r), rows = n.rows, p = S.serv[id] || r.servings, f = p / r.servings;
+  sheet(`<h2>So wird gerechnet</h2><p class="mute">Für ${persons(p)} zusammen. Tippe auf eine Zutat, um eigene Werte einzutragen, z. B. von der Packung.</p><div style="margin-top:8px">${rows.map((x, i) => `<button class="nl" data-v="${i}"><span>${esc(L.baseName(x.i.name))}<small>${esc(L.amountText(x.i, f))}${x.g != null && x.i.unit !== 'g' ? ' ≈ ' + nr(x.g * f) + ' g' : ''}${x.mine ? ' · eigene Werte' : ''}</small></span><span>${x.v ? nr(x.v[0] * f) + ' kcal<small>' + nr(x.v[1] * f) + ' g Eiweiß</small>' : `<small class="${x.miss ? 'w' : ''}">${x.why}</small>`}</span></button>`).join('')}</div>
     <p class="mute" style="margin-top:14px">Durchschnittswerte für rohe Zutaten. Marken, Stückgrößen und Bratfett, das in der Pfanne bleibt, können das Ergebnis verändern.</p><div class="row"><button class="btn pri" data-v="x">Schließen</button></div>`, v => { if (v != null && v !== 'x') nutEdit(id, rows[v]); });
 }
 function nutEdit(id, x) {
@@ -325,17 +342,29 @@ function card(r, sub) {
   return `<div class="cw"><button class="card" data-act="${sel ? 'selTap' : 'open'}" data-v="${esc(r.id)}" ${sel ? `aria-pressed="${S.sel.has(r.id)}"` : ''}>${pic(r)}${sel ? `<i class="tick">${S.sel.has(r.id) ? '✓' : ''}</i>` : ''}<b>${esc(r.title)}</b><span>${esc(sub)}</span>${kcLine(r)}</button>${sel ? '' : star(r)}</div>`;
 }
 function suche() {
-  const all = S.recipes.map(r => ({ r, f: L.recipeFoods(r) })), count = {};
-  all.forEach(x => x.f.forEach(f => count[f] = (count[f] || 0) + 1));
-  S.picked.forEach(p => { if (!count[p]) S.picked.delete(p); });
-  const names = Object.keys(count).sort((a, b) => count[b] - count[a] || a.localeCompare(b, 'de')), n = S.picked.size;
+  const any = S.recipes.some(r => L.recipeFoods(r).size);
+  main.innerHTML = `<div class="bar"><h1>Zutaten</h1></div>${any ? `<input type="search" id="fq" placeholder="Zutat suchen" aria-label="Zutat suchen" value="${esc(S.fq)}" autocomplete="off" autocorrect="off" enterkeyhint="search">` : '<div class="empty">' + HAT + '<h2>Noch keine Zutaten</h2><p class="mute">Sobald du Rezepte gespeichert hast, kannst du hier nach ihren Zutaten suchen.</p></div>'}<div id="fz"></div>`;
+  if (any) foodList();
+}
+function foodFind(names, q) { // direkte Treffer zuerst, sonst über Sorten ("Spaghetti" -> Nudeln)
+  q = q.toLowerCase();
+  const low = x => x.toLowerCase(), hit = names.filter(x => low(x).includes(q) || low(x).length > 3 && q.startsWith(low(x)));
+  if (hit.length) return hit.sort((a, b) => low(b).startsWith(q) - low(a).startsWith(q) || a.localeCompare(b, 'de'));
+  const via = new Set(L.foodsOf(q));
+  S.recipes.forEach(r => r.ingredients.forEach(i => { if (!i.head && low(i.name).includes(q)) L.foodsOf(i.name).forEach(f => via.add(f)); }));
+  return names.filter(x => via.has(x));
+}
+function foodList() {
+  const all = S.recipes.map(r => ({ r, f: L.recipeFoods(r) })), names = [...new Set(all.flatMap(x => [...x.f]))].sort((a, b) => a.localeCompare(b, 'de'));
+  S.picked.forEach(p => { if (!names.includes(p)) S.picked.delete(p); });
+  const n = S.picked.size, q = S.fq.trim(), chips = ns => `<div class="chips">${ns.map(x => chip(x, S.picked.has(x), 'pick')).join('')}</div>`;
   const hits = all.map(x => ({ ...x, miss: [...S.picked].filter(p => !x.f.has(p)) })).filter(x => n && x.miss.length < n).sort((a, b) => a.miss.length - b.miss.length || byName(a.r, b.r));
-  const full = hits.filter(x => !x.miss.length), part = hits.filter(x => x.miss.length);
-  main.innerHTML = `<div class="bar"><h1>Zutaten</h1>${n ? '<button class="btn" data-act="pickClear">Zurücksetzen</button>' : ''}</div>
-    ${names.length ? '<p class="mute">Tippe an, was du verwenden willst.</p>' : '<div class="empty">' + HAT + '<h2>Noch keine Zutaten</h2><p class="mute">Sobald du Rezepte gespeichert hast, kannst du hier nach ihren Zutaten suchen.</p></div>'}
-    ${n ? `<section class="sec"><h2>${n > 1 ? 'Mit allen ' + n + ' Zutaten' : 'Mit ' + esc([...S.picked][0])} (${full.length})</h2>${full.length ? '<div class="grid" style="margin-top:12px">' + full.map(x => card(x.r, x.r.categories.join(', '))).join('') + '</div>' : '<p class="mute" style="margin-top:6px">Kein Rezept enthält alle gewählten Zutaten.</p>'}</section>
-      ${part.length ? `<section class="sec"><h2>Teilweise passend (${part.length})</h2><div class="grid" style="margin-top:12px">${part.map(x => card(x.r, 'Ohne ' + x.miss.join(', '))).join('')}</div></section>` : ''}` : ''}
-    ${Object.entries(L.GROUPS).map(([g, t]) => { const ns = names.filter(x => (L.FOOD_GROUP[x] || 'w') === g); return ns.length ? `<section class="sec"><h2 style="margin-bottom:10px">${t}</h2><div class="chips">${ns.map(x => chip(x, S.picked.has(x), 'pick')).join('')}</div></section>` : ''; }).join('')}`;
+  const full = hits.filter(x => !x.miss.length), part = hits.filter(x => x.miss.length), found = q ? foodFind(names, q) : [];
+  $('#fz').innerHTML = `${n ? `<section class="pk" aria-label="Ausgewählt"><div class="chips">${[...S.picked].map(x => `<button class="chip" data-act="pick" data-v="${esc(x)}" aria-pressed="true" aria-label="${esc(x)} entfernen">${esc(x)} ✕</button>`).join('')}</div><div class="row"><button class="btn" data-act="pickClear">Zurücksetzen</button><button class="btn pri" data-act="toHits">${hits.length} ${hits.length === 1 ? 'Rezept' : 'Rezepte'} ansehen</button></div></section>` : ''}
+    ${q ? `<section class="fnd">${found.length ? chips(found) : '<p class="mute">Diese Zutat kommt in deinen Rezepten nicht vor.</p>'}</section>`
+      : '<div class="grps">' + Object.entries(L.FIND_GROUPS).map(([g, t]) => { const ns = names.filter(x => L.findGroup(x) === g), on = S.open.has(g), k = ns.filter(x => S.picked.has(x)).length; return ns.length ? `<div><button class="grp" data-act="grp" data-v="${g}" aria-expanded="${on}"><span>${t}</span><small>${k ? k + ' gewählt' : ns.length}</small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>${on ? chips(ns) : ''}</div>` : ''; }).join('') + '</div>'}
+    ${n ? `<section class="sec" id="hits"><h2>${n > 1 ? 'Mit allen ' + n + ' Zutaten' : 'Mit ' + esc([...S.picked][0])} (${full.length})</h2>${full.length ? '<div class="grid" style="margin-top:12px">' + full.map(x => card(x.r, x.r.categories.join(', '))).join('') + '</div>' : '<p class="mute" style="margin-top:6px">Kein Rezept enthält alle gewählten Zutaten.</p>'}</section>
+      ${part.length ? `<section class="sec"><h2>Teilweise passend (${part.length})</h2><div class="grid" style="margin-top:12px">${part.map(x => card(x.r, 'Ohne ' + x.miss.join(', '))).join('')}</div></section>` : ''}` : ''}`;
 }
 function detail({ id }) {
   const r = recipe(id);
@@ -353,6 +382,8 @@ function detail({ id }) {
 }
 function servings(r, n) {
   S.serv[r.id] = n;
+  const g = $('#nutG'), v = g && nutri(r).per.map(x => nr(x * n));
+  if (g) g.innerHTML = `<b>Gesamt für ${persons(n)}:</b> ${v[0]} kcal · ${v[1]} g Eiweiß · ${v[2]} g Kohlenhydrate · ${v[3]} g Fett`;
   $('#servN').textContent = n; $('#servL').textContent = n === 1 ? 'Person' : 'Personen';
   $('#ings').innerHTML = r.ingredients.length ? r.ingredients.map(i => ingLi(i, n / r.servings)).join('') : '<li class="h">Noch keine Zutaten eingetragen.</li>';
 }
@@ -684,7 +715,14 @@ const ACT = {
   favOnly: () => { S.fav = !S.fav; ACT.cat(S.cat); },
   cat: (v, b) => { S.cat = v; if (b && !v) S.fav = false; const x = $('.chips.scroll').scrollLeft; home(); $('.chips.scroll').scrollLeft = x; }, open: v => { S.scroll = scrollY; location.hash = '#/r/' + encodeURIComponent(v); },
   back: () => { history.length > 1 && S.nav ? history.back() : location.hash = '#/'; },
-  pick: v => { S.picked.has(v) ? S.picked.delete(v) : S.picked.add(v); suche(); scrollTo(0, 0); }, pickClear: () => { S.picked.clear(); suche(); },
+  pick: (v, b) => {
+    const at = b.closest('.grps') && b.getBoundingClientRect().top; S.picked.has(v) ? S.picked.delete(v) : S.picked.add(v);
+    if (S.fq) { S.fq = ''; $('#fq').value = ''; $('#fq').blur(); }
+    foodList();
+    if (at) { const c = [...document.querySelectorAll('.grps .chip')].find(x => x.dataset.v === v); if (c) { scrollBy(0, c.getBoundingClientRect().top - at); c.focus({ preventScroll: true }); } } // Liste springt nicht unter dem Finger weg
+  },
+  pickClear: () => { S.picked.clear(); foodList(); scrollTo(0, 0); }, toHits: () => $('#hits').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }),
+  grp: v => { S.open.has(v) ? S.open.delete(v) : S.open.add(v); foodList(); $('.grp[data-v=' + v + ']').focus({ preventScroll: true }); },
   serv: v => { const r = recipe(route().id); servings(r, Math.min(99, Math.max(1, S.serv[r.id] + +v))); },
   share: v => { const r = recipe(v); return sendFile([r], 'rezept-' + slug(r.title), 'rezept'); }, edit: v => openEditor(recipe(v), []),
   selStart: () => { S.sel = new Set(); render(); }, selEnd: () => { S.sel = null; render(); }, selTap: v => { S.sel.has(v) ? S.sel.delete(v) : S.sel.add(v); const y = scrollY; render(); scrollTo(0, y); },
@@ -703,7 +741,7 @@ const ACT = {
   catDel: async v => { const rs = S.recipes.filter(r => r.categories.includes(v)); if (!await ask({ title: `„${v}“ löschen?`, text: rs.length ? `${rs.length} ${rs.length === 1 ? 'Rezept verliert' : 'Rezepte verlieren'} diese Kategorie, ${rs.length === 1 ? 'bleibt' : 'bleiben'} aber erhalten.` : '', buttons: [['Behalten', 0], ['Löschen', 1, 'bad']] })) return; await saveRecipes(rs.map(r => ({ ...r, categories: r.categories.filter(c => c !== v) })), S.cats.filter(c => c !== v)); if (S.cat === v) S.cat = ''; mehr(); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; try { const p = ACT[b.dataset.act](b.dataset.v, b); p && p.catch && p.catch(fail); } catch (err) { fail(err); } });
-document.addEventListener('input', e => { const t = e.target; if (t.id === 'q') { S.q = t.value; list(); } if (E && /^e[TPISNL]$/.test(t.id)) { if (t.id === 'eI') edPrev(); keepDraft(); } });
+document.addEventListener('input', e => { const t = e.target; if (t.id === 'q') { S.q = t.value; list(); } if (t.id === 'fq') { S.fq = t.value; foodList(); } if (E && /^e[TPISNL]$/.test(t.id)) { if (t.id === 'eI') edPrev(); keepDraft(); } });
 const onFile = (id, fn) => $(id).addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) fn(f); });
 onFile('#fiShot', runOcr); onFile('#fiPic', f => crop(f[0])); onFile('#fiJson', f => importFile(f[0]).catch(fail));
 let last = route().v;
