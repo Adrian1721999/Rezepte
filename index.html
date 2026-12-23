@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rezepte">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f2f6f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1512" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Rezepte</title>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f2f6f1,#0f1512);--card:light-dark(#ffffff,#1a221d);--ink:light-dark(#15231b,#eef4ef);--mute:light-dark(#566259,#a0ada4);
+--line:light-dark(#d8e1d8,#2c3830);--acc:light-dark(#1d6b45,#6cc795);--accink:light-dark(#ffffff,#0c1a12);--tint:light-dark(#dfecdf,#22332a);
+--warm:light-dark(#fff0c9,#3a3117);--bad:light-dark(#b3261e,#ff8a80);--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 ui-rounded,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;-webkit-user-select:none;user-select:none}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+h1,h2,h3{line-height:1.15;margin:0;text-wrap:balance;overflow-wrap:anywhere}
+h1{font-size:32px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:21px;font-weight:700}
+h3{font-size:16px;font-weight:700}
+p{margin:0}
+.mute{color:var(--mute);font-size:15px}
+main{max-width:760px;margin:0 auto;padding:calc(var(--sat) + 16px) 16px calc(var(--sab) + 160px)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.btn{min-height:46px;padding:10px 16px;border-radius:14px;font-weight:650;background:var(--tint);color:var(--ink);text-align:center}
+.btn.pri{background:var(--acc);color:var(--accink)}
+.btn.bad{color:var(--bad)}
+.btn:disabled{opacity:.45}
+input,textarea{width:100%;font-size:17px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
+textarea{line-height:1.45;resize:vertical;display:block}
+input[type=file]{display:none}
+label.f,.f{display:block;font-weight:700;margin:22px 0 6px}
+.f small{font-weight:400;color:var(--mute);display:block;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips.scroll{flex-wrap:nowrap;overflow-x:auto;margin:12px -16px 16px;padding:3px 16px;scrollbar-width:none}
+.chips.scroll::-webkit-scrollbar{display:none}
+.chip{min-height:42px;padding:8px 15px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:15px;font-weight:600;white-space:nowrap;flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--accink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:14px}
+.card{background:var(--card);border-radius:18px;overflow:hidden;text-align:start;border:1px solid var(--line);display:flex;flex-direction:column;position:relative}
+.card .pic{aspect-ratio:4/3;width:100%}
+.card b{padding:10px 12px 2px;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.card span{padding:0 12px 12px;font-size:14px;color:var(--mute);line-height:1.35}
+.card[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:-1px}
+.card .tick{position:absolute;top:8px;right:8px;width:30px;height:30px;padding:0;border-radius:50%;background:var(--card);border:2px solid var(--acc);display:grid;place-items:center;color:var(--accink);font-weight:800}
+.card[aria-pressed=true] .tick{background:var(--acc)}
+.pic{object-fit:cover;display:block;background:var(--tint)}
+div.pic{display:grid;place-items:center;color:var(--acc)}
+div.pic svg{width:38%;max-width:110px}
+.empty{text-align:center;padding:40px 12px;display:grid;gap:10px;justify-items:center}
+.empty svg{width:96px;color:var(--acc)}
+.note{background:var(--warm);border-radius:16px;padding:14px;margin-bottom:16px;display:grid;gap:10px;font-size:15px}
+.note .row{margin:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.row .btn{flex:1 1 auto}
+.hero{width:calc(100% + 32px);margin:0 -16px 18px;aspect-ratio:4/3;max-height:52vh}
+@media(min-width:760px){.hero{width:100%;margin:0 0 18px;border-radius:20px}}
+.sec{margin-top:28px}
+.serv{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--tint);border-radius:18px;padding:8px 8px 8px 16px;margin-top:18px;font-weight:700}
+.stp{display:flex;align-items:center;gap:4px}
+.stp button{width:48px;height:48px;border-radius:14px;background:var(--card);font-size:24px;font-weight:600}
+.stp output{min-width:44px;text-align:center;font-size:22px;font-variant-numeric:tabular-nums}
+.ings{list-style:none;margin:10px 0 0;padding:0}
+.ings li{display:grid;grid-template-columns:minmax(74px,max-content) minmax(0,1fr);gap:12px;padding:9px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.ings li b{font-variant-numeric:tabular-nums;color:var(--acc);max-width:130px}
+.ings li.h{display:block;font-weight:700;padding-top:18px}
+.steps{list-style:none;margin:10px 0 0;padding:0;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding:10px 0;overflow-wrap:anywhere}
+.steps li::before{content:counter(s);width:34px;height:34px;border-radius:50%;background:var(--acc);color:var(--accink);display:grid;place-items:center;font-weight:700;font-size:16px}
+.pre{white-space:pre-wrap;overflow-wrap:anywhere}
+a{color:var(--acc);font-weight:600}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);padding:6px 12px calc(var(--sab) + 6px);display:flex;justify-content:center;gap:4px}
+.tabs a{flex:1;max-width:200px;min-height:50px;border-radius:14px;display:grid;place-items:center;align-content:center;gap:2px;color:var(--mute);font-size:13px;text-decoration:none}
+.tabs a svg{width:24px;height:24px}
+.tabs a[aria-current]{color:var(--acc);background:var(--tint)}
+.fab{position:fixed;right:max(16px,calc(50vw - 364px));bottom:calc(var(--sab) + 80px);z-index:6;min-height:54px;padding:0 22px;border-radius:999px;background:var(--acc);color:var(--accink);font-weight:700;box-shadow:0 6px 18px rgb(0 0 0/.25)}
+.actbar{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(var(--sab) + 10px)}
+.actbar>div{max-width:728px;margin:0 auto;display:flex;gap:8px}.actbar .btn{flex:1}
+.full{position:fixed;inset:0;z-index:10;background:var(--bg);overflow:auto;overscroll-behavior:contain}
+.full .in{max-width:760px;margin:0 auto;padding:0 16px calc(var(--sab) + 40px)}
+.full .bar{position:sticky;top:0;background:var(--bg);padding:calc(var(--sat) + 10px) 0 10px;margin:0;z-index:2}
+.full .bar h2{flex:1;text-align:center;font-size:18px}
+.ov{position:fixed;inset:0;z-index:20;background:rgb(0 0 0/.5);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:20px 16px calc(var(--sab) + 18px);max-height:92vh;overflow:auto}
+.sheet h2{margin-bottom:8px}
+.sheet .big{display:block;width:100%;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:10px;font-weight:700}
+.big small{display:block;font-weight:400;color:var(--mute);font-size:14px}
+.chk{display:flex;align-items:center;gap:12px;margin-top:14px;min-height:44px}.chk input{width:24px;height:24px;margin:0;accent-color:var(--acc)}
+.crop{position:relative;overflow:hidden;aspect-ratio:4/3;border-radius:16px;background:#000;touch-action:none;cursor:grab}
+.crop img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;pointer-events:none;-webkit-user-select:none;user-select:none}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--acc);min-height:44px}
+.prev{margin-top:8px;font-size:15px;border-radius:14px;background:var(--tint);padding:4px 14px}
+.prev li:last-child{border:0}.prev li{padding:6px 0}
+progress{width:100%;height:12px;accent-color:var(--acc)}
+.lst{background:var(--card);border:1px solid var(--line);border-radius:18px;margin-top:10px;overflow:hidden}
+.lst>*{display:flex;width:100%;align-items:center;gap:8px;justify-content:space-between;text-align:start;padding:8px 8px 8px 16px;min-height:54px;border-bottom:1px solid var(--line)}
+.lst>*:last-child{border:0}.lst .btn{padding:8px 12px;font-size:15px}
+.lst span{overflow-wrap:anywhere}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(var(--sab) + 146px);z-index:30;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-size:15px;font-weight:600}
+</style>
+</head>
+<body>
+<main id="main"></main>
+<nav class="tabs" id="tabs" aria-label="Bereiche">
+<a href="#/" data-t="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 20v-6.2A4.4 4.4 0 0 1 7.6 5 5 5 0 0 1 16.4 5 4.4 4.4 0 0 1 17 13.800V20ZM7 16.500h10"/></svg>Rezepte</a>
+<a href="#/suche" data-t="suche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m20 20-4.800-4.800"/></svg>Zutaten</a>
+<a href="#/mehr" data-t="mehr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Mehr</a>
+</nav>
+<button class="fab" id="fab" data-act="new">+ Rezept</button>
+<div id="barSlot"></div>
+<div id="fullSlot"></div>
+<div id="ovSlot"></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<input type="file" id="fiShot" accept="image/*" multiple>
+<input type="file" id="fiPic" accept="image/*">
+<input type="file" id="fiJson" accept=".json,.txt,application/json,text/plain">
+<script src="logik.js"></script>
+<script>
+'use strict';
+const L = window.Logik, $ = s => document.querySelector(s), main = $('#main');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+const HAT = '<svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M27 60C12 58 7 45 13 35c5-8 14-10 20-8C36 16 43 11 50 11s14 5 17 16c6-2 15 0 20 8 6 10 1 23-14 25v10H27Z"/><path d="M27 75h46v9a4 4 0 0 1-4 4H31a4 4 0 0 1-4-4Z"/></svg>';
+const START_CATS = ['Frühstück', 'Hauptgericht', 'Snack', 'Dessert', 'Vegetarisch'];
+
+/* ---------- Speicher (IndexedDB) ---------- */
+let dbp = null;
+function openDb() {
+  return dbp ||= new Promise((res, rej) => {
+    const r = indexedDB.open('rezepte-app', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('recipes', { keyPath: 'id' }); r.result.createObjectStore('meta'); };
+    r.onsuccess = () => { r.result.onclose = () => { dbp = null; }; res(r.result); };
+    r.onerror = () => { dbp = null; rej(r.error); };
+  });
+}
+// iOS trennt die Datenbank manchmal im Hintergrund, deshalb ein zweiter Versuch
+async function tx(mode, fn) {
+  for (let n = 0; ; n++) {
+    try {
+      const db = await openDb();
+      return await new Promise((res, rej) => {
+        const t = db.transaction(['recipes', 'meta'], mode), out = fn(t.objectStore('recipes'), t.objectStore('meta'));
+        t.oncomplete = () => res(out && out.result);
+        t.onerror = t.onabort = () => rej(t.error || new Error('Speichern abgebrochen'));
+      });
+    } catch (e) { dbp = null; if (n || e.name === 'QuotaExceededError') throw e; }
+  }
+}
+const setMeta = (k, v) => tx('readwrite', (r, m) => { m.put(v, k); });
+const getMeta = k => tx('readonly', (r, m) => m.get(k));
+
+/* ---------- Zustand ---------- */
+const S = { recipes: [], cats: [], q: '', cat: '', picked: new Set(), sel: null, serv: {}, backup: null, changed: 0, draft: null, scroll: 0 };
+let E = null; // offener Editor
+const byName = (a, b) => a.title.localeCompare(b.title, 'de');
+const recipe = id => S.recipes.find(r => r.id === id);
+
+async function saveRecipes(list, cats) {
+  const changed = Date.now(), nextCats = cats || S.cats;
+  await tx('readwrite', (r, m) => { list.forEach(x => r.put(x)); m.put(nextCats, 'cats'); m.put(changed, 'changed'); });
+  list.forEach(x => { const i = S.recipes.findIndex(y => y.id === x.id); i < 0 ? S.recipes.push(x) : S.recipes[i] = x; });
+  S.recipes.sort(byName); S.cats = nextCats; S.changed = changed;
+}
+const fail = e => { console.error(e); ask({ title: 'Das hat nicht geklappt', text: e && e.name === 'QuotaExceededError' ? 'Der Speicher ist voll. Es wurde nichts geändert.' : (e && e.message) || 'Unbekannter Fehler', buttons: [['OK', 1, 'pri']] }); };
+
+/* ---------- Kleine Helfer ---------- */
+let toastT;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 3200); }
+let closeOv = null;
+function sheet(html, onClick) {
+  closeOv && closeOv();
+  const back = document.activeElement;
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" tabindex="-1">' + html + '</div>';
+  $('#ovSlot').append(ov);
+  const close = v => { if (!ov.isConnected) return; ov.remove(); closeOv = null; onClick(v === undefined ? null : v, ov, true); back && back.isConnected && back.focus({ preventScroll: true }); };
+  closeOv = close;
+  ov.addEventListener('click', e => { if (e.target === ov) return close(null); const b = e.target.closest('[data-v]'); if (b) close(b.dataset.v); });
+  ov.firstChild.focus();
+  return { ov, close };
+}
+function ask({ title, text, buttons, check, input }) {
+  return new Promise(res => {
+    const h = `<h2>${esc(title)}</h2>${text ? `<p class="pre">${esc(text)}</p>` : ''}${input != null ? `<input id="askIn" maxlength="40" aria-label="${esc(title)}" value="${esc(input)}" style="margin-top:12px">` : ''}
+      ${check ? `<label class="chk"><input type="checkbox" id="askChk">${esc(check)}</label>` : ''}
+      <div class="row">${buttons.map(([l, , c], i) => `<button class="btn ${c || ''}" data-v="${i}">${esc(l)}</button>`).join('')}</div>`;
+    const { ov, close } = sheet(h, (v, el) => {
+      const val = v == null ? null : buttons[v][1];
+      res(check ? { v: val, all: el.querySelector('#askChk').checked } : input != null ? (val ? el.querySelector('#askIn').value.trim() : null) : val);
+    });
+    const f = ov.querySelector('#askIn');
+    if (f) { f.focus(); f.onkeydown = e => { if (e.key === 'Enter') close(String(buttons.findIndex(b => b[1]))); }; }
+  });
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && closeOv) closeOv(null); });
+const pic = (r, cls) => r.image ? `<img class="pic ${cls || ''}" src="${esc(r.image)}" alt="">` : `<div class="pic ${cls || ''}">${HAT}</div>`;
+const chip = (t, on, act, v) => `<button class="chip" data-act="${act}" data-v="${esc(v ?? t)}" aria-pressed="${!!on}">${esc(t)}</button>`;
+const ingLi = (i, f) => i.head ? `<li class="h">${esc(i.name)}</li>` : `<li><b>${esc(L.amountText(i, f))}</b><span>${esc(i.name)}</span></li>`;
+
+/* ---------- Ansichten ---------- */
+function route() { const h = location.hash.replace(/^#\/?/, ''); return h.startsWith('r/') ? { v: 'recipe', id: decodeURIComponent(h.slice(2)) } : { v: h === 'suche' || h === 'mehr' ? h : 'home' }; }
+function render() {
+  const r = route();
+  document.querySelectorAll('.tabs a').forEach(a => a.dataset.t === (r.v === 'recipe' ? 'home' : r.v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  $('#fab').hidden = r.v !== 'home' || !!S.sel || !S.recipes.length;
+  $('#barSlot').innerHTML = S.sel && r.v === 'home' ? `<div class="actbar"><div><button class="btn" data-act="selEnd">Abbrechen</button><button class="btn pri" data-act="selShare" ${S.sel.size ? '' : 'disabled'}>${S.sel.size} teilen</button></div></div>` : '';
+  ({ home, suche, mehr, recipe: detail })[r.v](r);
+}
+function home() {
+  const due = S.recipes.length >= 3 && S.changed > (S.backup || 0) && Date.now() - (S.backup || Math.min(...S.recipes.map(r => r.created || 0))) > 14 * 864e5;
+  if (!S.recipes.length) {
+    main.innerHTML = `<div class="bar"><h1>Rezepte</h1></div>${draftNote()}<div class="empty">${HAT}<h2>Noch keine Rezepte</h2><p class="mute">Hol dir dein erstes Rezept aus einem Instagram-Screenshot, aus kopiertem Text oder trag es selbst ein.</p>
+      <button class="btn pri" data-act="new">Erstes Rezept hinzufügen</button><button class="btn" data-act="import">Datei importieren</button></div>`;
+    return;
+  }
+  main.innerHTML = `<div class="bar"><h1>Rezepte</h1>${S.sel ? '' : '<button class="btn" data-act="selStart">Auswählen</button>'}</div>${draftNote()}
+    ${due ? '<div class="note"><span><b>Zeit für ein Backup.</b> Deine Rezepte liegen nur auf diesem Gerät.</span><div class="row"><button class="btn pri" data-act="backup">Backup erstellen</button></div></div>' : ''}
+    <input type="search" id="q" placeholder="Rezept suchen" aria-label="Rezept suchen" value="${esc(S.q)}" autocomplete="off">
+    <div class="chips scroll">${chip('Alle', !S.cat, 'cat', '')}${S.cats.map(c => chip(c, S.cat === c, 'cat')).join('')}</div><div id="list"></div>`;
+  list();
+}
+function draftNote() { return S.draft ? '<div class="note"><span><b>Nicht gespeicherter Entwurf:</b> ' + esc(S.draft.title || 'ohne Titel') + '</span><div class="row"><button class="btn pri" data-act="draftOpen">Weiter bearbeiten</button><button class="btn" data-act="draftDrop">Verwerfen</button></div></div>' : ''; }
+function list() {
+  const q = S.q.trim().toLowerCase();
+  const rs = S.recipes.filter(r => (!S.cat || r.categories.includes(S.cat)) && (!q || r.title.toLowerCase().includes(q) || r.ingredients.some(i => i.name.toLowerCase().includes(q))));
+  $('#list').innerHTML = rs.length ? '<div class="grid">' + rs.map(r => card(r, r.categories.join(', '))).join('') + '</div>' : '<div class="empty"><h2>Nichts gefunden</h2><p class="mute">Ändere die Suche oder wähle eine andere Kategorie.</p></div>';
+}
+function card(r, sub) {
+  const sel = S.sel && route().v === 'home';
+  return `<button class="card" data-act="${sel ? 'selTap' : 'open'}" data-v="${esc(r.id)}" ${sel ? `aria-pressed="${S.sel.has(r.id)}"` : ''}>${pic(r)}${sel ? `<i class="tick">${S.sel.has(r.id) ? '✓' : ''}</i>` : ''}<b>${esc(r.title)}</b><span>${esc(sub)}</span></button>`;
+}
+function suche() {
+  const all = S.recipes.map(r => ({ r, f: L.recipeFoods(r) })), count = {};
+  all.forEach(x => x.f.forEach(f => count[f] = (count[f] || 0) + 1));
+  S.picked.forEach(p => { if (!count[p]) S.picked.delete(p); });
+  const names = Object.keys(count).sort((a, b) => count[b] - count[a] || a.localeCompare(b, 'de')), n = S.picked.size;
+  const hits = all.map(x => ({ ...x, miss: [...S.picked].filter(p => !x.f.has(p)) })).filter(x => n && x.miss.length < n).sort((a, b) => a.miss.length - b.miss.length || byName(a.r, b.r));
+  const full = hits.filter(x => !x.miss.length), part = hits.filter(x => x.miss.length);
+  main.innerHTML = `<div class="bar"><h1>Zutaten</h1>${n ? '<button class="btn" data-act="pickClear">Zurücksetzen</button>' : ''}</div>
+    ${names.length ? '<p class="mute">Tippe an, was du verwenden willst.</p>' : '<div class="empty">' + HAT + '<h2>Noch keine Zutaten</h2><p class="mute">Sobald du Rezepte gespeichert hast, kannst du hier nach ihren Zutaten suchen.</p></div>'}
+    ${n ? `<section class="sec"><h2>${n > 1 ? 'Mit allen ' + n + ' Zutaten' : 'Mit ' + esc([...S.picked][0])} (${full.length})</h2>${full.length ? '<div class="grid" style="margin-top:12px">' + full.map(x => card(x.r, x.r.categories.join(', '))).join('') + '</div>' : '<p class="mute" style="margin-top:6px">Kein Rezept enthält alle gewählten Zutaten.</p>'}</section>
+      ${part.length ? `<section class="sec"><h2>Teilweise passend (${part.length})</h2><div class="grid" style="margin-top:12px">${part.map(x => card(x.r, 'Ohne ' + x.miss.join(', '))).join('')}</div></section>` : ''}` : ''}
+    ${Object.entries(L.GROUPS).map(([g, t]) => { const ns = names.filter(x => (L.FOOD_GROUP[x] || 'w') === g); return ns.length ? `<section class="sec"><h2 style="margin-bottom:10px">${t}</h2><div class="chips">${ns.map(x => chip(x, S.picked.has(x), 'pick')).join('')}</div></section>` : ''; }).join('')}`;
+}
+function detail({ id }) {
+  const r = recipe(id);
+  if (!r) { main.innerHTML = '<div class="empty"><h2>Rezept nicht gefunden</h2><a href="#/">Zur Übersicht</a></div>'; return; }
+  const n = S.serv[id] || r.servings;
+  main.innerHTML = `<div class="bar"><button class="btn" data-act="back">‹ Zurück</button><div style="display:flex;gap:8px"><button class="btn" data-act="share" data-v="${esc(id)}">Teilen</button><button class="btn" data-act="edit" data-v="${esc(id)}">Bearbeiten</button></div></div>
+    ${pic(r, 'hero')}<h1>${esc(r.title)}</h1>${r.categories.length ? `<p class="mute" style="margin-top:6px">${esc(r.categories.join(' · '))}</p>` : ''}
+    <div class="serv"><span id="servL"></span><div class="stp"><button data-act="serv" data-v="-1" aria-label="Weniger Personen">−</button><output id="servN"></output><button data-act="serv" data-v="1" aria-label="Mehr Personen">+</button></div></div>
+    <section class="sec"><h2>Zutaten</h2><ul class="ings" id="ings"></ul></section>
+    <section class="sec"><h2>Zubereitung</h2>${r.steps.length ? '<ol class="steps">' + r.steps.map(s => `<li><span>${esc(s)}</span></li>`).join('') + '</ol>' : '<p class="mute" style="margin-top:8px">Noch keine Schritte eingetragen.</p>'}</section>
+    ${r.notes ? `<section class="sec"><h2>Notizen</h2><p class="pre" style="margin-top:8px">${esc(r.notes)}</p></section>` : ''}
+    ${r.source ? `<p class="sec"><a href="${esc(r.source)}" target="_blank" rel="noopener noreferrer">Original ansehen ↗</a></p>` : ''}`;
+  servings(r, n);
+}
+function servings(r, n) {
+  S.serv[r.id] = n;
+  $('#servN').textContent = n; $('#servL').textContent = n === 1 ? 'Person' : 'Personen';
+  $('#ings').innerHTML = r.ingredients.length ? r.ingredients.map(i => ingLi(i, n / r.servings)).join('') : '<li class="h">Noch keine Zutaten eingetragen.</li>';
+}
+function mehr() {
+  main.innerHTML = `<h1>Mehr</h1>
+    <section class="sec"><h2>Backup</h2><p class="mute" style="margin-top:4px">${S.backup ? 'Letztes Backup: ' + new Date(S.backup).toLocaleDateString('de-DE') + (S.changed > S.backup ? '. Seitdem gab es Änderungen.' : '.') : 'Noch kein Backup erstellt.'} Löschst du die App vom Home-Bildschirm, sind auch die Rezepte weg. Lege das Backup am besten in iCloud Drive ab.</p>
+    <div class="row"><button class="btn pri" data-act="backup" ${S.recipes.length ? '' : 'disabled'}>Backup erstellen</button><button class="btn" data-act="import">Datei importieren</button></div>
+    <p class="mute" style="margin-top:8px">Über „Datei importieren“ öffnest du sowohl Backups als auch Rezepte, die dir jemand geschickt hat.</p></section>
+    <section class="sec"><h2>Kategorien</h2><div class="lst">${S.cats.map(c => `<div><span>${esc(c)}</span><span style="display:flex;gap:6px;flex:none"><button class="btn" data-act="catRen" data-v="${esc(c)}" aria-label="${esc(c)} umbenennen">Umbenennen</button><button class="btn bad" data-act="catDel" data-v="${esc(c)}" aria-label="${esc(c)} löschen">Löschen</button></span></div>`).join('')}</div>
+    <div class="row"><button class="btn" data-act="catAdd">+ Kategorie</button></div></section>
+    <p class="mute sec">${S.recipes.length} ${S.recipes.length === 1 ? 'Rezept' : 'Rezepte'} auf diesem Gerät. Texterkennung: Tesseract.js (Apache-Lizenz 2.0), läuft komplett auf deinem Gerät.</p>`;
+}
+
+/* ---------- Neues Rezept: Auswahl, Text, Screenshots ---------- */
+function newSheet() {
+  sheet(`<h2>Neues Rezept</h2>
+    <button class="big" data-v="shot">Aus Screenshots<small>Ein oder mehrere Bilder der Beschreibung, Text wird erkannt</small></button>
+    <button class="big" data-v="text">Text einfügen<small>Kopierte Beschreibung automatisch aufteilen</small></button>
+    <button class="big" data-v="hand">Selbst eintragen<small>Für Rezepte, die nur im Video erklärt werden</small></button>`, v => {
+    if (v === 'shot') $('#fiShot').click();
+    if (v === 'text') textView('', []);
+    if (v === 'hand') openEditor(null, []);
+  });
+}
+function textView(text, shots, info) {
+  $('#fullSlot').innerHTML = `<div class="full" role="dialog" aria-label="Text prüfen"><div class="in"><div class="bar"><button class="btn" data-act="textCancel">Abbrechen</button><h2>${shots.length ? 'Text prüfen' : 'Text einfügen'}</h2><button class="btn pri" data-act="textGo">Weiter</button></div>
+    <p class="mute">${info || (shots.length ? 'Lösche, was nicht zum Rezept gehört, und prüfe vor allem Zahlen und Brüche wie ½.' : 'Füge die ganze Beschreibung ein. Am besten klappt es mit den Überschriften „Zutaten“ und „Zubereitung“, jede Zutat in einer eigenen Zeile.')}</p>
+    <textarea id="raw" rows="18" style="margin-top:12px" aria-label="Rezepttext">${esc(text)}</textarea></div></div>`;
+  textView.shots = shots;
+  if (!shots.length) $('#raw').focus();
+}
+function textGo() {
+  const raw = $('#raw').value;
+  if (!raw.trim()) return toast('Füge zuerst einen Text ein.');
+  const url = raw.match(/https?:\/\/(?:www\.)?instagram\.com\/[^\s"<>]+/i);
+  const p = L.parseRecipe(url ? raw.replace(url[0], '') : raw);
+  openEditor({ ...p, source: url ? url[0] : '', categories: [] }, textView.shots, true);
+}
+let ocrLib;
+const abs = f => new URL(f, location.href).href;
+function loadOcr() {
+  return ocrLib ||= new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'tesseract.min.js'; s.onload = res; s.onerror = () => { ocrLib = null; s.remove(); rej(new Error('Die Texterkennung konnte nicht geladen werden. Beim ersten Mal brauchst du dafür Internet.')); }; document.head.append(s); });
+}
+async function loadImg(file) {
+  const im = new Image(); im.src = URL.createObjectURL(file);
+  try { await im.decode(); } catch { URL.revokeObjectURL(im.src); throw new Error('Das Bild konnte nicht geöffnet werden.'); }
+  return im;
+}
+async function prep(file) { // Graustufen, Dunkelmodus umkehren, kleine Bilder vergrößern
+  const im = await loadImg(file), k = Math.min(Math.max(1, 1400 / im.naturalWidth), 2.5, Math.sqrt(12e6 / (im.naturalWidth * im.naturalHeight)));
+  const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+  const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(im.src);
+  const d = x.getImageData(0, 0, c.width, c.height), p = d.data; let sum = 0;
+  for (let i = 0; i < p.length; i += 4) sum += p[i] = p[i + 1] = p[i + 2] = p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11;
+  if (sum / (p.length / 4) < 110) for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = 255 - p[i];
+  x.putImageData(d, 0, 0); return c;
+}
+async function runOcr(files) {
+  let worker = null, stop = false, at = 0;
+  const { ov, close } = sheet('<h2>Text wird erkannt</h2><p class="mute" id="ocrT">Wird vorbereitet. Beim ersten Mal werden rund 5 MB geladen.</p><progress id="ocrP" max="1" value="0" style="margin-top:14px"></progress><div class="row"><button class="btn" data-v="x">Abbrechen</button></div>', v => { if (v !== 'ok') { stop = true; worker && worker.terminate(); } });
+  try {
+    await loadOcr();
+    let bad; const broken = new Promise((_, rej) => bad = rej); broken.catch(() => {});
+    worker = await Promise.race([broken, Tesseract.createWorker('deu', 1, {
+      workerPath: abs('worker.min.js'), corePath: abs('tesseract-core-simd-lstm.wasm.js'), langPath: abs('.').replace(/\/$/, ''), gzip: true, cacheMethod: 'none', workerBlobURL: false,
+      errorHandler: e => bad(new Error('Die Texterkennung ist fehlgeschlagen. Prüfe die Internetverbindung und versuche es noch mal.')),
+      logger: m => { if (m.status === 'recognizing text' && ov.isConnected) ov.querySelector('#ocrP').value = (at + m.progress) / files.length; }
+    })]);
+    if (stop) { worker.terminate(); return; }
+    await worker.setParameters({ tessedit_pageseg_mode: '4' });
+    const texts = [];
+    for (; at < files.length; at++) {
+      ov.querySelector('#ocrT').textContent = `Bild ${at + 1} von ${files.length}`;
+      const c = await prep(files[at]); if (stop) return;
+      const r = await Promise.race([broken, worker.recognize(c)]); if (stop) return;
+      texts.push(r.data.text);
+    }
+    worker.terminate(); close('ok');
+    const t = L.joinTexts(texts);
+    textView(t, files, t.trim() ? '' : 'In den Bildern wurde kein Text gefunden. Du kannst ihn hier selbst einfügen.');
+  } catch (e) { if (stop) return; worker && worker.terminate(); close('ok'); fail(e); }
+}
+
+/* ---------- Editor ---------- */
+function openEditor(r, shots, fromText) {
+  E = { id: r && r.id || null, created: r && r.created, image: r && r.image || '', shots: shots || [], cats: new Set(r && r.categories || []), dirty: !!fromText, old: r && r.id ? r.servings : null };
+  $('#fullSlot').innerHTML = `<div class="full" role="dialog" aria-label="Rezept bearbeiten"><div class="in"><div class="bar"><button class="btn" data-act="edCancel">Abbrechen</button><h2>${E.id ? 'Rezept' : 'Neu'}</h2><button class="btn pri" data-act="edSave">Speichern</button></div>
+    <div id="edPic"></div>
+    <label class="f" for="eT">Name</label><input id="eT" maxlength="120" value="${esc(r && r.title)}" placeholder="z. B. Tomaten-Pasta" autocomplete="off">
+    <label class="f" for="eP">Für wie viele Personen?<small id="ePs">${fromText && !r.servings ? 'Im Text stand keine Angabe, bitte eintragen.' : 'Danach werden die Mengen umgerechnet.'}</small></label><input id="eP" type="number" inputmode="numeric" min="1" max="99" value="${esc(r && r.servings)}" placeholder="z. B. 2">
+    <div class="f">Kategorien</div><div class="chips" id="eC"></div>
+    <label class="f" for="eI">Zutaten<small>Eine pro Zeile, z. B. „500 g Mehl“. Zwischenüberschriften mit Doppelpunkt: „Soße:“</small></label><textarea id="eI" rows="8">${esc((r && r.ingredients || []).map(L.ingredientText).join('\n'))}</textarea>
+    <ul class="ings prev" id="ePrev" aria-label="So werden die Zutaten verstanden"></ul>
+    <label class="f" for="eS">Zubereitung<small>Ein Schritt pro Zeile, die Nummern kommen automatisch.</small></label><textarea id="eS" rows="8">${esc((r && r.steps || []).join('\n'))}</textarea>
+    <label class="f" for="eN">Notizen</label><textarea id="eN" rows="3">${esc(r && r.notes)}</textarea>
+    <label class="f" for="eL">Link zum Beitrag</label><input id="eL" type="url" inputmode="url" value="${esc(r && r.source)}" placeholder="https://www.instagram.com/…" autocomplete="off">
+    ${E.id ? '<div class="row" style="margin-top:32px"><button class="btn bad" data-act="edDel">Rezept löschen</button></div>' : ''}</div></div>`;
+  edPic(); edCats(); edPrev(); if (fromText) keepDraft();
+}
+function edPic() {
+  $('#edPic').innerHTML = pic(E, 'hero') + `<div class="row" style="margin-top:0"><button class="btn" data-act="picOwn">${E.image ? 'Anderes Bild' : 'Bild hinzufügen'}</button>${E.shots.length ? '<button class="btn" data-act="picShot">Aus Screenshot</button>' : ''}${E.image ? '<button class="btn bad" data-act="picDel">Entfernen</button>' : ''}</div>`;
+}
+function edCats() { $('#eC').innerHTML = [...new Set([...S.cats, ...E.cats])].map(c => chip(c, E.cats.has(c), 'edCat')).join('') + '<button class="chip" data-act="edCatNew">+ Neu</button>'; }
+const edIngs = () => $('#eI').value.split('\n').map(L.parseIngredient).filter(Boolean);
+function edPrev() { const i = edIngs(); $('#ePrev').hidden = !i.length; $('#ePrev').innerHTML = i.map(x => ingLi(x)).join(''); }
+function edRead() {
+  const url = $('#eL').value.trim();
+  return { id: E.id, created: E.created, title: $('#eT').value.trim(), image: E.image, servings: parseInt($('#eP').value, 10) || null, categories: [...E.cats], ingredients: edIngs(),
+    steps: $('#eS').value.split('\n').map(s => s.trim().replace(/^\d{1,2}\s*[.)](?!\d)\s*/, '')).filter(Boolean), notes: $('#eN').value.trim(), source: url && !/^https?:\/\//i.test(url) ? 'https://' + url : url };
+}
+let draftT;
+function keepDraft() { E.dirty = true; clearTimeout(draftT); draftT = setTimeout(() => { if (E) { S.draft = edRead(); setMeta('draft', S.draft).catch(console.error); } }, 500); }
+async function dropDraft() { clearTimeout(draftT); S.draft = null; await setMeta('draft', null).catch(console.error); }
+function closeFull() { $('#fullSlot').innerHTML = ''; E = null; }
+async function edSave(btn) {
+  const r = edRead();
+  if (!r.title) { $('#eT').focus(); return toast('Gib dem Rezept einen Namen.'); }
+  if (!r.servings || r.servings < 1 || r.servings > 99) { $('#eP').focus(); return toast('Trag ein, für wie viele Personen es ist (1 bis 99).'); }
+  if (r.source && !okUrl(r.source)) { $('#eL').focus(); return toast('Der Link ist nicht gültig.'); }
+  btn.disabled = true;
+  r.id ||= uid(); r.created ||= Date.now(); r.updated = Date.now();
+  try {
+    await saveRecipes([r], [...new Set([...S.cats, ...r.categories])]);
+    await dropDraft(); delete S.serv[r.id]; closeFull(); toast('Gespeichert');
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    if (location.hash === '#/r/' + r.id) render(); else location.hash = '#/r/' + r.id;
+  } catch (e) { btn.disabled = false; fail(e); }
+}
+const okUrl = u => { try { return /^https?:$/.test(new URL(u).protocol); } catch { return false; } };
+
+/* ---------- Bild zuschneiden ---------- */
+async function crop(file) {
+  let im; try { im = await loadImg(file); } catch (e) { return fail(e); }
+  const nw = im.naturalWidth, nh = im.naturalHeight; let k, x = 0, y = 0, z = 1, W, H, base;
+  const { ov } = sheet('<h2>Ausschnitt wählen</h2><p class="mute">Bild verschieben, zum Vergrößern zwei Finger oder den Regler benutzen.</p><div class="crop" id="cr" style="margin-top:12px"></div><input type="range" id="crZ" min="1" max="5" step="0.01" value="1" aria-label="Vergrößern"><div class="row"><button class="btn" data-v="x">Abbrechen</button><button class="btn pri" data-v="ok">Übernehmen</button></div>', v => {
+    if (v === 'ok') {
+      const c = document.createElement('canvas'); c.width = 1000; c.height = 750;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1000, 750); g.imageSmoothingQuality = 'high';
+      g.drawImage(im, -x / k, -y / k, W / k, H / k, 0, 0, 1000, 750);
+      if (E) { E.image = c.toDataURL('image/jpeg', .82); edPic(); keepDraft(); }
+    }
+    URL.revokeObjectURL(im.src);
+  });
+  const box = ov.querySelector('#cr'), zr = ov.querySelector('#crZ'); box.append(im);
+  W = box.clientWidth; H = box.clientHeight; base = k = Math.max(W / nw, H / nh); x = (W - nw * k) / 2; y = (H - nh * k) / 2;
+  const put = () => { x = Math.min(0, Math.max(W - nw * k, x)); y = Math.min(0, Math.max(H - nh * k, y)); im.style.transform = `translate(${x}px,${y}px) scale(${k})`; };
+  const zoom = (nz, cx, cy) => { z = Math.min(5, Math.max(1, nz)); const nk = base * z; x = cx - (cx - x) * nk / k; y = cy - (cy - y) * nk / k; k = nk; zr.value = z; put(); };
+  put(); zr.oninput = () => zoom(+zr.value, W / 2, H / 2);
+  const ps = new Map();
+  box.onpointerdown = e => { box.setPointerCapture(e.pointerId); ps.set(e.pointerId, [e.clientX, e.clientY]); };
+  box.onpointerup = box.onpointercancel = e => ps.delete(e.pointerId);
+  box.onpointermove = e => {
+    const o = ps.get(e.pointerId); if (!o) return;
+    const now = [e.clientX, e.clientY], other = [...ps].find(([id]) => id !== e.pointerId);
+    if (other) { const q = other[1], b = box.getBoundingClientRect(), d = (a, c) => Math.hypot(a[0] - c[0], a[1] - c[1]) || 1; x += (now[0] - o[0]) / 2; y += (now[1] - o[1]) / 2; zoom(z * d(now, q) / d(o, q), (now[0] + q[0]) / 2 - b.left, (now[1] + q[1]) / 2 - b.top); }
+    else { x += now[0] - o[0]; y += now[1] - o[1]; put(); }
+    ps.set(e.pointerId, now);
+  };
+}
+
+/* ---------- Teilen, Backup, Import ---------- */
+async function sendFile(recipes, name, typ) {
+  const cats = typ === 'backup' ? S.cats : [...new Set(recipes.flatMap(r => r.categories))];
+  const json = JSON.stringify({ app: 'rezepte', version: 1, typ, erstellt: new Date().toISOString(), categories: cats, recipes });
+  const tries = [new File([json], name + '.json', { type: 'application/json' }), new File([json], name + '.txt', { type: 'text/plain' })];
+  const file = navigator.canShare && matchMedia('(pointer:coarse)').matches && tries.find(f => navigator.canShare({ files: [f] }));
+  if (file) {
+    try { await navigator.share({ files: [file] }); return true; }
+    catch (e) { if (e.name === 'AbortError') return false; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(tries[0]); a.download = tries[0].name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  toast('Datei gespeichert: ' + tries[0].name); return true;
+}
+const slug = s => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'rezept';
+async function backup() {
+  const t = Date.now();
+  if (await sendFile(S.recipes, 'rezepte-backup-' + new Date().toLocaleDateString('sv-SE'), 'backup')) { S.backup = t; await setMeta('backup', t); render(); }
+}
+function cleanRecipe(o) { // Fremde Dateien streng prüfen
+  if (!o || typeof o !== 'object') return null;
+  const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '', arr = v => Array.isArray(v) ? v.slice(0, 300) : [], num = v => typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
+  const title = str(o.title, 120).trim(); if (!title) return null;
+  return { id: str(o.id, 60) || uid(), title, servings: Math.min(99, Math.round(num(o.servings) || 2)) || 1, image: typeof o.image === 'string' && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(o.image) ? o.image : '',
+    ingredients: arr(o.ingredients).filter(i => i && typeof i.name === 'string').map(i => i.head ? { head: true, name: str(i.name, 200) } : { amount: num(i.amount), max: num(i.max), unit: str(i.unit, 20), name: str(i.name, 300) }),
+    steps: arr(o.steps).map(s => str(s, 5000)).filter(Boolean), categories: [...new Set(arr(o.categories).map(c => str(c, 40).trim()).filter(Boolean))], notes: str(o.notes, 10000),
+    source: okUrl(o.source) ? str(o.source, 1000) : '', created: num(o.created) || Date.now(), updated: num(o.updated) || Date.now() };
+}
+async function importFile(file) {
+  let data; try { data = JSON.parse(await file.text()); } catch { return fail(new Error('Die Datei ist keine gültige Rezepte-Datei.')); }
+  if (!data || data.app !== 'rezepte' || !Array.isArray(data.recipes)) return fail(new Error('Die Datei stammt nicht aus dieser Rezepte-App.'));
+  const inc = data.recipes.map(cleanRecipe).filter(Boolean), out = []; let all = null, skipped = 0;
+  for (const r of inc) {
+    const same = x => x.id === r.id || x.title.toLowerCase() === r.title.toLowerCase();
+    const dup = S.recipes.find(x => x.id === r.id) || S.recipes.find(same);
+    if (dup) {
+      let v = all;
+      if (!v) {
+        const a = await ask({ title: 'Schon vorhanden', text: `„${r.title}“ gibt es bei dir schon. Was soll passieren?`, check: inc.length > 1 ? 'Für alle weiteren übernehmen' : '', buttons: [['Ersetzen', 'rep'], ['Beide behalten', 'both'], ['Überspringen', 'skip', 'pri']] });
+        v = (inc.length > 1 ? a.v : a) || 'skip'; if (inc.length > 1 && a.all) all = v;
+      }
+      if (v === 'skip') { skipped++; continue; }
+      if (v === 'rep') r.id = dup.id; else { r.id = uid(); r.title += ' (Kopie)'; }
+    } else if (out.some(x => x.id === r.id)) r.id = uid();
+    out.push(r);
+  }
+  const cats = [...new Set([...S.cats, ...(data.typ === 'backup' && Array.isArray(data.categories) ? data.categories.filter(c => typeof c === 'string').map(c => c.slice(0, 40).trim()).filter(Boolean) : []), ...out.flatMap(r => r.categories)])];
+  try { if (out.length || cats.length > S.cats.length) await saveRecipes(out, cats); out.forEach(r => delete S.serv[r.id]); } catch (e) { return fail(e); }
+  toast(`${out.length} ${out.length === 1 ? 'Rezept' : 'Rezepte'} importiert${skipped ? ', ' + skipped + ' übersprungen' : ''}`);
+  if (out.length === 1) location.hash = '#/r/' + out[0].id; else if (out.length) location.hash = '#/';
+  render();
+}
+
+/* ---------- Kategorien ---------- */
+async function askCat(title, val) {
+  const n = await ask({ title, input: val || '', buttons: [['Abbrechen', 0], ['Speichern', 1, 'pri']] });
+  if (!n || n === val) return null;
+  const hit = S.cats.find(c => c.toLowerCase() === n.toLowerCase() && c !== val);
+  if (hit) { toast('Diese Kategorie gibt es schon.'); return null; }
+  return n;
+}
+
+/* ---------- Bedienung ---------- */
+const ACT = {
+  new: newSheet, import: () => $('#fiJson').click(), backup, textGo, textCancel: async () => { if (!$('#raw').value.trim() || await ask({ title: 'Text verwerfen?', buttons: [['Weiter bearbeiten', 0], ['Verwerfen', 1, 'bad']] })) closeFull(); },
+  cat: v => { S.cat = v; const x = $('.chips.scroll').scrollLeft; home(); $('.chips.scroll').scrollLeft = x; }, open: v => { S.scroll = scrollY; location.hash = '#/r/' + encodeURIComponent(v); },
+  back: () => { history.length > 1 && S.nav ? history.back() : location.hash = '#/'; },
+  pick: v => { S.picked.has(v) ? S.picked.delete(v) : S.picked.add(v); suche(); scrollTo(0, 0); }, pickClear: () => { S.picked.clear(); suche(); },
+  serv: v => { const r = recipe(route().id); servings(r, Math.min(99, Math.max(1, S.serv[r.id] + +v))); },
+  share: v => { const r = recipe(v); return sendFile([r], 'rezept-' + slug(r.title), 'rezept'); }, edit: v => openEditor(recipe(v), []),
+  selStart: () => { S.sel = new Set(); render(); }, selEnd: () => { S.sel = null; render(); }, selTap: v => { S.sel.has(v) ? S.sel.delete(v) : S.sel.add(v); const y = scrollY; render(); scrollTo(0, y); },
+  selShare: async () => { const rs = S.recipes.filter(r => S.sel.has(r.id)); if (await sendFile(rs, rs.length === 1 ? 'rezept-' + slug(rs[0].title) : 'rezepte-' + rs.length + '-stueck', 'rezept')) { S.sel = null; render(); } },
+  draftOpen: () => { const d = S.draft; openEditor(d, []); E.dirty = true; }, draftDrop: async () => { await dropDraft(); render(); },
+  edCat: v => { E.cats.has(v) ? E.cats.delete(v) : E.cats.add(v); edCats(); keepDraft(); },
+  edCatNew: async () => { const n = await askCat('Neue Kategorie'); if (n && E) { E.cats.add(n); edCats(); keepDraft(); } },
+  edSave: (v, b) => edSave(b),
+  edCancel: async () => { if (E.dirty && !await ask({ title: 'Änderungen verwerfen?', text: 'Deine Eingaben gehen dabei verloren.', buttons: [['Weiter bearbeiten', 0], ['Verwerfen', 1, 'bad']] })) return; const d = E.dirty; closeFull(); if (d) await dropDraft(); render(); },
+  edDel: async () => { const id = E.id; if (!await ask({ title: 'Rezept löschen?', text: 'Das lässt sich nicht rückgängig machen.', buttons: [['Behalten', 0], ['Löschen', 1, 'bad']] })) return;
+    const t = Date.now(); await tx('readwrite', (r, m) => { r.delete(id); m.put(t, 'changed'); }); S.changed = t; S.recipes = S.recipes.filter(r => r.id !== id); await dropDraft(); closeFull(); location.hash = '#/'; render(); toast('Rezept gelöscht'); },
+  picOwn: () => $('#fiPic').click(), picDel: () => { E.image = ''; edPic(); keepDraft(); },
+  picShot: () => { if (E.shots.length === 1) return crop(E.shots[0]); const us = E.shots.map(f => URL.createObjectURL(f)); sheet('<h2>Welcher Screenshot?</h2><div class="grid" style="margin-top:12px">' + us.map((u, i) => `<button class="card" data-v="${i}" aria-label="Screenshot ${i + 1}"><img class="pic" src="${u}" alt=""></button>`).join('') + '</div>', v => { us.forEach(URL.revokeObjectURL); if (v != null) crop(E.shots[v]); }); },
+  catAdd: async () => { const n = await askCat('Neue Kategorie'); if (n) { await saveRecipes([], [...S.cats, n]); mehr(); } },
+  catRen: async v => { const n = await askCat('Kategorie umbenennen', v); if (!n) return; await saveRecipes(S.recipes.filter(r => r.categories.includes(v)).map(r => ({ ...r, categories: r.categories.map(c => c === v ? n : c) })), S.cats.map(c => c === v ? n : c)); if (S.cat === v) S.cat = n; mehr(); },
+  catDel: async v => { const rs = S.recipes.filter(r => r.categories.includes(v)); if (!await ask({ title: `„${v}“ löschen?`, text: rs.length ? `${rs.length} ${rs.length === 1 ? 'Rezept verliert' : 'Rezepte verlieren'} diese Kategorie, ${rs.length === 1 ? 'bleibt' : 'bleiben'} aber erhalten.` : '', buttons: [['Behalten', 0], ['Löschen', 1, 'bad']] })) return; await saveRecipes(rs.map(r => ({ ...r, categories: r.categories.filter(c => c !== v) })), S.cats.filter(c => c !== v)); if (S.cat === v) S.cat = ''; mehr(); }
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; try { const p = ACT[b.dataset.act](b.dataset.v, b); p && p.catch && p.catch(fail); } catch (err) { fail(err); } });
+document.addEventListener('input', e => { const t = e.target; if (t.id === 'q') { S.q = t.value; list(); } if (E && /^e[TPISNL]$/.test(t.id)) { if (t.id === 'eI') edPrev(); keepDraft(); } });
+const onFile = (id, fn) => $(id).addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) fn(f); });
+onFile('#fiShot', runOcr); onFile('#fiPic', f => crop(f[0])); onFile('#fiJson', f => importFile(f[0]).catch(fail));
+let last = route().v;
+addEventListener('hashchange', () => { S.nav = true; closeOv && closeOv(null); if (E || $('#raw')) closeFull(); const v = route().v; if (v !== 'home') S.sel = null; render(); scrollTo(0, last === 'recipe' && v !== 'recipe' ? S.scroll : 0); last = v; });
+
+(async () => {
+  try {
+    const [recipes, cats, bk, ch, dr] = await Promise.all([tx('readonly', r => r.getAll()), getMeta('cats'), getMeta('backup'), getMeta('changed'), getMeta('draft')]);
+    Object.assign(S, { recipes: recipes.sort(byName), cats: cats || START_CATS, backup: bk || null, changed: ch || 0, draft: dr || null });
+    render();
+  } catch (e) { main.innerHTML = '<div class="empty"><h2>Der Speicher lässt sich nicht öffnen</h2><p class="mute">Schließe die App ganz und öffne sie erneut. Im privaten Modus funktioniert sie nicht.</p></div>'; console.error(e); }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);
+})();
+</script>
+</body>
+</html>
