@@ -132,6 +132,15 @@ progress{width:100%;height:12px;accent-color:var(--acc)}
 .buy .tx{overflow-wrap:anywhere;line-height:1.3}.buy small{display:block;color:var(--mute);font-size:14px}
 .buy .x{width:50px;color:var(--mute);font-size:20px}
 .addrow{display:flex;gap:8px;margin-top:10px}.addrow input{flex:1}
+.nut{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:16px}
+.nut div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 4px;text-align:center}
+.nut b{display:block;font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums}.nut small{font-size:12px;color:var(--mute);display:block}
+.nutx{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px}
+.nutx p{font-size:14px;line-height:1.35}.nutx button{flex:none;min-height:44px;color:var(--acc);font-weight:600;font-size:15px}
+.nl{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;text-align:start;min-height:54px;padding:8px 0;border-bottom:1px solid var(--line)}
+.nl span:last-child{text-align:end;flex:none;max-width:45%}.nl small{display:block;color:var(--mute);font-size:14px}.nl .w{color:var(--bad)}
+.nf{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.nf label.f{margin-top:14px;font-size:15px}
+.card .kc{padding-top:0;margin-top:-8px}
 </style>
 </head>
 <body>
@@ -152,6 +161,7 @@ progress{width:100%;height:12px;accent-color:var(--acc)}
 <input type="file" id="fiJson" accept=".json,.txt,application/json,text/plain">
 <script src="logik.js"></script>
 <script src="bild.js"></script>
+<script src="naehrwerte.js"></script>
 <script>
 'use strict';
 const L = window.Logik, $ = s => document.querySelector(s), main = $('#main');
@@ -187,7 +197,7 @@ const setMeta = (k, v) => tx('readwrite', (r, m) => { m.put(v, k); });
 const getMeta = k => tx('readonly', (r, m) => m.get(k));
 
 /* ---------- Zustand ---------- */
-const S = { recipes: [], cats: [], q: '', cat: '', picked: new Set(), sel: null, serv: {}, backup: null, changed: 0, draft: null, weeks: {}, off: 0, scroll: 0 };
+const S = { recipes: [], cats: [], q: '', cat: '', picked: new Set(), sel: null, serv: {}, backup: null, changed: 0, draft: null, weeks: {}, off: 0, foods: {}, scroll: 0 };
 let E = null; // offener Editor
 const byName = (a, b) => a.title.localeCompare(b.title, 'de');
 const recipe = id => S.recipes.find(r => r.id === id);
@@ -262,9 +272,49 @@ function list() {
   const rs = S.recipes.filter(r => (!S.cat || r.categories.includes(S.cat)) && (!q || r.title.toLowerCase().includes(q) || r.ingredients.some(i => i.name.toLowerCase().includes(q))));
   $('#list').innerHTML = rs.length ? '<div class="grid">' + rs.map(r => card(r, r.categories.join(', '))).join('') + '</div>' : '<div class="empty"><h2>Nichts gefunden</h2><p class="mute">Ändere die Suche oder wähle eine andere Kategorie.</p></div>';
 }
+/* ---------- Nährwerte ---------- */
+const nutri = r => Naehr.nutrition(r, S.foods, L.buyKey);
+const nr = v => Math.round(v).toLocaleString('de-DE');
+function kcLine(r) { const n = nutri(r); return n.any ? `<span class="kc">${n.miss.length ? 'ab' : 'ca.'} ${nr(n.per[0])} kcal · ${nr(n.per[1])} g Eiweiß</span>` : ''; }
+function nutBox(r) {
+  const n = nutri(r); if (!n.rows.length) return '';
+  const names = n.miss.map(m => L.baseName(m.i.name));
+  return `<section aria-label="Nährwerte pro Person">${n.any ? '<div class="nut">' + [['kcal', ''], ['Eiweiß', ' g'], ['Kohlenh.', ' g'], ['Fett', ' g']].map(([t, u], i) => `<div><b>${nr(n.per[i])}${u}</b><small>${t}</small></div>`).join('') + '</div>' : ''}
+    <div class="nutx"><p class="mute">${n.any ? 'Pro Person, geschätzt.' : 'Nährwerte nicht berechenbar.'}${names.length ? ' Ohne: ' + esc(names.slice(0, 3).join(', ')) + (names.length > 3 ? ' und ' + (names.length - 3) + ' weitere' : '') : ''}</p><button data-act="nutList" data-v="${esc(r.id)}">Details</button></div></section>`;
+}
+function nutList(id) {
+  const r = recipe(id), n = nutri(r), rows = n.rows;
+  sheet(`<h2>So wird gerechnet</h2><p class="mute">Für das ganze Rezept (${persons(r.servings)}). Tippe auf eine Zutat, um eigene Werte einzutragen, z. B. von der Packung.</p><div style="margin-top:8px">${rows.map((x, i) => `<button class="nl" data-v="${i}"><span>${esc(L.baseName(x.i.name))}<small>${esc(L.amountText(x.i))}${x.g != null && x.i.unit !== 'g' ? ' ≈ ' + nr(x.g) + ' g' : ''}${x.mine ? ' · eigene Werte' : ''}</small></span><span>${x.v ? nr(x.v[0]) + ' kcal<small>' + nr(x.v[1]) + ' g Eiweiß</small>' : `<small class="${x.miss ? 'w' : ''}">${x.why}</small>`}</span></button>`).join('')}</div>
+    <p class="mute" style="margin-top:14px">Durchschnittswerte für rohe Zutaten. Marken, Stückgrößen und Bratfett, das in der Pfanne bleibt, können das Ergebnis verändern.</p><div class="row"><button class="btn pri" data-v="x">Schließen</button></div>`, v => { if (v != null && v !== 'x') nutEdit(id, rows[v]); });
+}
+function nutEdit(id, x) {
+  const u = x.i.unit, f = Naehr.find(x.i.name), own = S.foods[x.key], v = own && own.v || f && f.v || [], name = L.baseName(x.i.name), one = x.i.amount != null && !Naehr.isWeight(u);
+  const g = one && x.g != null ? x.g / (x.i.max ? (x.i.amount + x.i.max) / 2 : x.i.amount) : '';
+  const num = (k, t, val, max) => `<div><label class="f" for="${k}">${t}</label><input id="${k}" inputmode="decimal" autocomplete="off" data-max="${max}" value="${val === '' || val == null ? '' : String(+(+val).toFixed(2)).replace('.', ',')}"></div>`;
+  const { ov, close } = sheet(`<h2>${esc(name)}</h2><p class="mute">Werte pro 100 g. Sie gelten für alle Rezepte mit dieser Zutat.${x.i.amount == null ? ' Damit sie hier zählt, trag im Rezept auch eine Menge ein.' : ''}</p><div class="nf">${num('n0', 'kcal', v[0], 950)}${num('n1', 'Eiweiß (g)', v[1], 100)}${num('n2', 'Kohlenhydrate (g)', v[2], 100)}${num('n3', 'Fett (g)', v[3], 100)}</div>${one ? num('ng', '1 ' + esc(u || 'Stück') + ' wiegt (g)', g, 5000) : ''}
+    <div class="row">${own ? '<button class="btn" data-v="del">Zurücksetzen</button>' : ''}<button class="btn" data-v="x">Abbrechen</button><button class="btn pri" id="nSave">Speichern</button></div>`, async w => {
+    if (w === 'del') { const o = { ...S.foods }; delete o[x.key]; await saveFoods(o); }
+    if (w != null) nutList(id);
+  });
+  ov.querySelector('#nSave').onclick = async () => {
+    const val = k => { const e = ov.querySelector('#' + k), z = parseFloat(e.value.trim().replace(',', '.')); return z >= 0 && z <= +e.dataset.max ? z : null; };
+    const a = [0, 1, 2, 3].map(k => val('n' + k)); if (a.some(z => z == null)) return toast('Bitte alle vier Werte pro 100 g eintragen.');
+    const w = one ? val('ng') : null; if (one && !w) return toast('Bitte eintragen, wie viel Gramm das sind.');
+    await saveFoods({ ...S.foods, [x.key]: { v: a, g: { ...(own && own.g), ...(one ? { [u]: w } : {}) } } }); close('ok');
+  };
+}
+async function saveFoods(o) {
+  const t = Date.now();
+  try { await tx('readwrite', (r, m) => { m.put(o, 'foods'); m.put(t, 'changed'); }); S.foods = o; S.changed = t; keepScroll(); } catch (e) { fail(e); }
+}
+function cleanFoods(o) {
+  const ok = (v, max) => typeof v === 'number' && v >= 0 && v <= max;
+  return Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(0, 2000).filter(([, f]) => f && Array.isArray(f.v) && f.v.length === 4 && f.v.every(v => ok(v, 950)))
+    .map(([k, f]) => [k.slice(0, 200), { v: f.v, g: Object.fromEntries(Object.entries(f.g && typeof f.g === 'object' ? f.g : {}).filter(([, v]) => ok(v, 5000))) }]));
+}
 function card(r, sub) {
   const sel = S.sel && route().v === 'home';
-  return `<button class="card" data-act="${sel ? 'selTap' : 'open'}" data-v="${esc(r.id)}" ${sel ? `aria-pressed="${S.sel.has(r.id)}"` : ''}>${pic(r)}${sel ? `<i class="tick">${S.sel.has(r.id) ? '✓' : ''}</i>` : ''}<b>${esc(r.title)}</b><span>${esc(sub)}</span></button>`;
+  return `<button class="card" data-act="${sel ? 'selTap' : 'open'}" data-v="${esc(r.id)}" ${sel ? `aria-pressed="${S.sel.has(r.id)}"` : ''}>${pic(r)}${sel ? `<i class="tick">${S.sel.has(r.id) ? '✓' : ''}</i>` : ''}<b>${esc(r.title)}</b><span>${esc(sub)}</span>${kcLine(r)}</button>`;
 }
 function suche() {
   const all = S.recipes.map(r => ({ r, f: L.recipeFoods(r) })), count = {};
@@ -285,7 +335,7 @@ function detail({ id }) {
   const n = S.serv[id] || r.servings;
   main.innerHTML = `<div class="bar"><button class="btn" data-act="back">‹ Zurück</button><div style="display:flex;gap:8px"><button class="btn" data-act="share" data-v="${esc(id)}">Teilen</button><button class="btn" data-act="edit" data-v="${esc(id)}">Bearbeiten</button></div></div>
     ${pic(r, 'hero')}<h1>${esc(r.title)}</h1>${r.categories.length ? `<p class="mute" style="margin-top:6px">${esc(r.categories.join(' · '))}</p>` : ''}
-    <div class="serv"><span id="servL"></span><div class="stp"><button data-act="serv" data-v="-1" aria-label="Weniger Personen">−</button><output id="servN"></output><button data-act="serv" data-v="1" aria-label="Mehr Personen">+</button></div></div>
+    ${nutBox(r)}<div class="serv"><span id="servL"></span><div class="stp"><button data-act="serv" data-v="-1" aria-label="Weniger Personen">−</button><output id="servN"></output><button data-act="serv" data-v="1" aria-label="Mehr Personen">+</button></div></div>
     <button class="btn" data-act="planRecipe" data-v="${esc(id)}" style="width:100%;margin-top:10px">In die Woche einplanen</button>
     <section class="sec"><h2>Zutaten</h2><ul class="ings" id="ings"></ul></section>
     <section class="sec"><h2>Zubereitung</h2>${r.steps.length ? '<ol class="steps">' + r.steps.map(s => `<li><span>${esc(s)}</span></li>`).join('') + '</ol>' : '<p class="mute" style="margin-top:8px">Noch keine Schritte eingetragen.</p>'}</section>
@@ -553,7 +603,7 @@ async function crop(file) {
 /* ---------- Teilen, Backup, Import ---------- */
 async function sendFile(recipes, name, typ) {
   const cats = typ === 'backup' ? S.cats : [...new Set(recipes.flatMap(r => r.categories))];
-  const json = JSON.stringify({ app: 'rezepte', version: 1, typ, erstellt: new Date().toISOString(), categories: cats, recipes, ...(typ === 'backup' ? { wochen: S.weeks } : {}) });
+  const json = JSON.stringify({ app: 'rezepte', version: 1, typ, erstellt: new Date().toISOString(), categories: cats, recipes, ...(typ === 'backup' ? { wochen: S.weeks, naehrwerte: S.foods } : {}) });
   const tries = [new File([json], name + '.json', { type: 'application/json' }), new File([json], name + '.txt', { type: 'text/plain' })];
   const file = navigator.canShare && matchMedia('(pointer:coarse)').matches && tries.find(f => navigator.canShare({ files: [f] }));
   if (file) {
@@ -598,6 +648,7 @@ async function importFile(file) {
   }
   const cats = [...new Set([...S.cats, ...(data.typ === 'backup' && Array.isArray(data.categories) ? data.categories.filter(c => typeof c === 'string').map(c => c.slice(0, 40).trim()).filter(Boolean) : []), ...out.flatMap(r => r.categories)])];
   try { if (out.length || cats.length > S.cats.length) await saveRecipes(out, cats); out.forEach(r => delete S.serv[r.id]);
+    if (data.typ === 'backup' && data.naehrwerte) { const foods = { ...cleanFoods(data.naehrwerte), ...S.foods }; await setMeta('foods', foods); S.foods = foods; }
     if (data.typ === 'backup' && data.wochen) { const weeks = { ...cleanWeeks(data.wochen, ids), ...S.weeks }; await setMeta('weeks', weeks); S.weeks = weeks; } } catch (e) { return fail(e); }
   toast(`${out.length} ${out.length === 1 ? 'Rezept' : 'Rezepte'} importiert${skipped ? ', ' + skipped + ' übersprungen' : ''}`);
   if (out.length === 1) location.hash = '#/r/' + out[0].id; else if (out.length) location.hash = '#/';
@@ -615,7 +666,7 @@ async function askCat(title, val) {
 
 /* ---------- Bedienung ---------- */
 const ACT = {
-  wkGo: v => { S.off = +v ? S.off + +v : 0; render(); }, mealAdd: v => mealAdd(+v), mealMenu, planRecipe, buyShare: shareList,
+  wkGo: v => { S.off = +v ? S.off + +v : 0; render(); }, mealAdd: v => mealAdd(+v), mealMenu, planRecipe, nutList, buyShare: shareList,
   mealOpen: v => { const [d, i] = v.split(',').map(Number), m = week().days[d][i]; S.serv[m.id] = m.n; ACT.open(m.id); },
   buyTap: async v => { const r = buyRows().find(x => x.key === v); await editWeek(w => { isDone(w, r) ? delete w.checks[v] : w.checks[v] = r.parts; }); keepScroll(); },
   exTap: async v => { await editWeek(w => { w.extra[v].done = !w.extra[v].done; }); keepScroll(); }, exDel: async v => { await editWeek(w => { w.extra.splice(+v, 1); }); keepScroll(); },
@@ -650,8 +701,8 @@ addEventListener('hashchange', () => { S.nav = true; closeOv && closeOv(null); i
 
 (async () => {
   try {
-    const [recipes, cats, bk, ch, dr, wk] = await Promise.all([tx('readonly', r => r.getAll()), getMeta('cats'), getMeta('backup'), getMeta('changed'), getMeta('draft'), getMeta('weeks')]);
-    Object.assign(S, { recipes: recipes.sort(byName), cats: cats || START_CATS, backup: bk || null, changed: ch || 0, draft: dr || null, weeks: wk || {} });
+    const [recipes, cats, bk, ch, dr, wk, fd] = await Promise.all([tx('readonly', r => r.getAll()), getMeta('cats'), getMeta('backup'), getMeta('changed'), getMeta('draft'), getMeta('weeks'), getMeta('foods')]);
+    Object.assign(S, { recipes: recipes.sort(byName), cats: cats || START_CATS, backup: bk || null, changed: ch || 0, draft: dr || null, weeks: wk || {}, foods: fd || {} });
     render();
   } catch (e) { main.innerHTML = '<div class="empty"><h2>Der Speicher lässt sich nicht öffnen</h2><p class="mute">Schließe die App ganz und öffne sie erneut. Im privaten Modus funktioniert sie nicht.</p></div>'; console.error(e); }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);

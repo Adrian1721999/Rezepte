@@ -335,6 +335,6 @@ function shoppingList(meals) {
   })).sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 
-root.Logik = { shoppingList, parseIngredient, parseRecipe, ingredientText, amountText, nameText, joinShots, foodsOf, recipeFoods, findServings, GROUPS, FOOD_GROUP };
+root.Logik = { shoppingList, buyKey, baseName, parseIngredient, parseRecipe, ingredientText, amountText, nameText, joinShots, foodsOf, recipeFoods, findServings, GROUPS, FOOD_GROUP };
 if (typeof module !== 'undefined' && module.exports) module.exports = root.Logik;
 })(typeof window !== 'undefined' ? window : globalThis);
