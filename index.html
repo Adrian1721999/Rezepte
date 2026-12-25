@@ -54,6 +54,8 @@ label.f,.f{display:block;font-weight:700;margin:22px 0 6px}
 .card[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:-1px}
 .card .tick{position:absolute;top:8px;right:8px;width:30px;height:30px;padding:0;border-radius:50%;background:var(--card);border:2px solid var(--acc);display:grid;place-items:center;color:var(--accink);font-weight:800}
 .card[aria-pressed=true] .tick{background:var(--acc)}
+.legal h3{margin-top:18px}.legal p{margin-top:4px;font-size:15px}
+.lic{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;margin:12px 0 0;max-height:60vh;overflow:auto;background:var(--bg);border-radius:14px;padding:12px}
 .pk{margin-top:14px}
 .pk .row{margin-top:12px}
 .fnd{margin-top:16px}
@@ -394,7 +396,21 @@ function mehr() {
     <p class="mute" style="margin-top:8px">Über „Datei importieren“ öffnest du sowohl Backups als auch Rezepte, die dir jemand geschickt hat.</p></section>
     <section class="sec"><h2>Kategorien</h2><div class="lst">${S.cats.map(c => `<div><span>${esc(c)}</span><span style="display:flex;gap:6px;flex:none"><button class="btn" data-act="catRen" data-v="${esc(c)}" aria-label="${esc(c)} umbenennen">Umbenennen</button><button class="btn bad" data-act="catDel" data-v="${esc(c)}" aria-label="${esc(c)} löschen">Löschen</button></span></div>`).join('')}</div>
     <div class="row"><button class="btn" data-act="catAdd">+ Kategorie</button></div></section>
-    <p class="mute sec">${S.recipes.length} ${S.recipes.length === 1 ? 'Rezept' : 'Rezepte'} auf diesem Gerät. Texterkennung: Tesseract.js (Apache-Lizenz 2.0), läuft komplett auf deinem Gerät.</p>`;
+    <p class="mute sec">${S.recipes.length} ${S.recipes.length === 1 ? 'Rezept' : 'Rezepte'} auf diesem Gerät. Texterkennung: Tesseract.js (Apache-Lizenz 2.0), läuft komplett auf deinem Gerät.</p>
+    <div class="row"><button class="btn" data-act="privacy">Datenschutz</button><button class="btn" data-act="licenses">Lizenzen</button></div>`;
+}
+
+/* ---------- Datenschutz und Lizenzen ---------- */
+const closeRow = '<div class="row"><button class="btn pri" data-v="x">Schließen</button></div>';
+function privacy() {
+  sheet(`<h2>Datenschutz</h2><div class="legal"><h3>Deine Daten bleiben auf dem Gerät</h3><p>Rezepte, Bilder, Wochenpläne, Einkaufslisten und eigene Nährwerte speichert die App nur im Speicher deines Browsers. Auch die Texterkennung läuft auf deinem Gerät, deine Screenshots werden nicht hochgeladen. Es gibt keine Anmeldung, keine Cookies, keine Werbung und keine Statistik über Besucher. Nur wenn du selbst auf „Teilen“, „verschicken“ oder „Backup“ tippst, gibst du eine Datei oder einen Text weiter. Löschst du die App oder die Browserdaten, sind auch deine Rezepte weg.</p>
+<h3>Aufruf der Seite</h3><p>Die Seite liegt bei GitHub Pages, einem Dienst von GitHub (GitHub Inc., USA, und GitHub B.V., Niederlande). Beim Aufruf verarbeitet GitHub technisch nötige Daten. Dazu gehört deine IP-Adresse, die GitHub nach eigenen Angaben aus Sicherheitsgründen speichert. Dabei können Daten in die USA übertragen werden. Auf diese Daten habe ich keinen Zugriff. Rechtsgrundlage ist das berechtigte Interesse, die Seite sicher bereitzustellen (Art. 6 Abs. 1 Buchst. f DSGVO). Mehr dazu in der <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">Datenschutzerklärung von GitHub</a>.</p>
+<h3>Deine Rechte</h3><p>Du hast nach der DSGVO das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und Widerspruch. Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren.</p>
+<h3>Kontakt</h3><p>Ich betreibe diese private Seite. Du erreichst mich über das GitHub-Konto, unter dem sie veröffentlicht ist.</p></div>${closeRow}`, () => {});
+}
+async function licenses() {
+  const r = await fetch('lizenzen.txt'); if (!r.ok) throw new Error('Die Lizenztexte konnten nicht geladen werden.');
+  sheet(`<h2>Lizenzen</h2><pre class="lic">${esc((await r.text()).replace(/^\ufeff/, ''))}</pre>${closeRow}`, () => {});
 }
 
 /* ---------- Woche und Einkaufsliste ---------- */
@@ -705,7 +721,7 @@ async function askCat(title, val) {
 
 /* ---------- Bedienung ---------- */
 const ACT = {
-  wkGo: v => { S.off = +v ? S.off + +v : 0; render(); }, mealAdd: v => mealAdd(+v), mealMenu, planRecipe, nutList, buyShare: shareList,
+  wkGo: v => { S.off = +v ? S.off + +v : 0; render(); }, mealAdd: v => mealAdd(+v), mealMenu, planRecipe, nutList, privacy, licenses, buyShare: shareList,
   mealOpen: v => { const [d, i] = v.split(',').map(Number), m = week().days[d][i]; S.serv[m.id] = m.n; ACT.open(m.id); },
   buyTap: async v => { const r = buyRows().find(x => x.key === v); await editWeek(w => { isDone(w, r) ? delete w.checks[v] : w.checks[v] = r.parts; }); keepScroll(); },
   exTap: async v => { await editWeek(w => { w.extra[v].done = !w.extra[v].done; }); keepScroll(); }, exDel: async v => { await editWeek(w => { w.extra.splice(+v, 1); }); keepScroll(); },

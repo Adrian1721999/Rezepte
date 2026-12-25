@@ -1,6 +1,6 @@
 /* Offline-Betrieb: App-Dateien aus dem Netz (sonst Zwischenspeicher), Texterkennung nach dem ersten Laden aus dem Zwischenspeicher */
-const PRE = 'rezepte-app-', SHELL = PRE + 'shell-6', OCR = PRE + 'ocr-7';
-const FILES = ['./', 'logik.js', 'bild.js', 'naehrwerte.js', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-512.png'];
+const PRE = 'rezepte-app-', SHELL = PRE + 'shell-7', OCR = PRE + 'ocr-7';
+const FILES = ['./', 'logik.js', 'bild.js', 'naehrwerte.js', 'lizenzen.txt', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-512.png'];
 const HEAVY = /(?:tesseract[\w.-]*\.js|worker\.min\.js|traineddata\.gz)$/;
 
 self.addEventListener('install', e => e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
@@ -22,7 +22,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   e.respondWith((async () => {
-    const c = await caches.open(SHELL), key = e.request.mode === 'navigate' ? './' : e.request;
+    const c = await caches.open(SHELL), key = e.request.mode === 'navigate' && /(?:\/|\/index\.html)$/.test(u.pathname) ? './' : e.request; // nur die App selbst, nicht z. B. lizenzen.txt
     const net = fetch(e.request.url, { cache: 'no-cache' }).then(async r => { if (r.ok) await c.put(key, r.clone()); return r; });
     net.catch(() => {});
     const hit = await c.match(key);
